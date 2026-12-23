@@ -15,6 +15,7 @@ Source: the [approved design](../docs/superpowers/specs/2026-12-23-rust-backend-
 | `domain`, `store`, `labs`, `api`, `worker`, `controllers`, `cli` crates | Not built | Start in P1 |
 | Development stack starts from the new layout | Verified 2026-12-23 on the development computer | All 7 services ran; migrations applied; `scripts.seed_challenges` inserted 21; database health returned 200; a browser sign-in as the seeded student listed 21 of 21 challenges |
 | Celery maintenance sweep | Partly broken, older than P0 | See [open decisions](open-decisions.md) |
+| Database backup and restore | Verified 2026-12-23 with a throwaway PostgreSQL 16 container. Restore was broken before: it passed a host path into the container | `tests/backup-paths.sh`; a deleted row came back after `deploy/backup/restore.sh` |
 | Green CI on GitHub | Not proven | Repaired in `.github/workflows/ci.yml`; needs a push to verify |
 
 ## Phases

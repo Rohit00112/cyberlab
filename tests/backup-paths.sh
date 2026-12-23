@@ -13,7 +13,16 @@ check() { # description, command...
 refute() { local what=$1; shift; ! "$@" >/dev/null 2>&1 || { echo "FAIL: $what"; fail=1; }; }
 
 mkdir "$tmp/bin"
-printf '#!/bin/sh\necho dump\n' > "$tmp/bin/docker"
+# Like the real container, the stub cannot see host files: a restore must arrive on stdin.
+cat > "$tmp/bin/docker" <<'STUB'
+#!/bin/sh
+for last; do :; done
+case "$*" in
+  *pg_dump*) echo "dump of $last" ;;
+  *pg_restore*) [ "$(cat)" = "dump of cyberlab" ] || { echo "pg_restore: no archive on stdin" >&2; exit 1; } ;;
+  *) echo "unexpected docker call: $*" >&2; exit 1 ;;
+esac
+STUB
 chmod +x "$tmp/bin/docker"
 export PATH="$tmp/bin:$PATH"
 
@@ -30,6 +39,9 @@ new_root() { # path
 root="$tmp/new"; new_root "$root"
 check "backup succeeds" sh -c "cd / && bash '$root/deploy/backup/backup.sh'"
 archive=$(ls -d "$root"/deploy/backup/archives/*/ 2>/dev/null | head -1)
+for db in cyberlab keycloak; do
+  check "backup dumps the $db database" grep -qx "dump of $db" "$archive/$db.dump"
+done
 listing=$(tar -tzf "$archive/config.tgz" 2>/dev/null)
 for path in .env deploy/compose.yml deploy/compose.prod.yml deploy/keycloak/realm-export.json \
   deploy/caddy/Caddyfile challenges/a.yaml research/train.py; do
@@ -42,7 +54,7 @@ refute "backup fails when deploy/caddy is missing" bash "$broken/deploy/backup/b
 
 # A new archive restores completely.
 rm -f "$root/.env" "$root/deploy/caddy/Caddyfile"
-check "restore succeeds" bash "$root/deploy/backup/restore.sh" "$archive"
+check "restore succeeds" bash "$root/deploy/backup/restore.sh" "$archive" < /dev/null
 check "restore brings back .env" test -f "$root/.env"
 check "restore brings back the Caddyfile" test -f "$root/deploy/caddy/Caddyfile"
 
@@ -50,9 +62,9 @@ check "restore brings back the Caddyfile" test -f "$root/deploy/caddy/Caddyfile"
 old="$tmp/old-source"; mkdir -p "$old/infrastructure/caddy" "$old/challenges" "$tmp/old-archive"
 echo old > "$old/.env"; touch "$old/docker-compose.yml" "$old/infrastructure/caddy/Caddyfile" "$old/challenges/old.yaml"
 tar -czf "$tmp/old-archive/config.tgz" -C "$old" .env docker-compose.yml infrastructure challenges
-echo dump > "$tmp/old-archive/cyberlab.dump"
+echo "dump of cyberlab" > "$tmp/old-archive/cyberlab.dump"
 target="$tmp/target"; new_root "$target"
-out=$(bash "$target/deploy/backup/restore.sh" "$tmp/old-archive" 2>&1) || { echo "FAIL: old restore exits 0"; fail=1; }
+out=$(bash "$target/deploy/backup/restore.sh" "$tmp/old-archive" 2>&1 < /dev/null) || { echo "FAIL: old restore exits 0"; fail=1; }
 check "old restore brings back .env" grep -qx old "$target/.env"
 check "old restore brings back challenges" test -f "$target/challenges/old.yaml"
 refute "old restore creates docker-compose.yml" test -e "$target/docker-compose.yml"

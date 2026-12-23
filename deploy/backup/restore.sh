@@ -14,7 +14,7 @@ SRC="${1:?usage: restore.sh <backup-dir>}"
 [ -f "$SRC/cyberlab.dump" ] || { echo "cyberlab.dump not found in $SRC"; exit 1; }
 
 echo "-> restoring cyberlab database"
-docker compose exec -T postgres pg_restore -U cyberlab -d cyberlab --clean --if-exists "$SRC/cyberlab.dump"
+docker compose exec -T postgres pg_restore -U cyberlab -d cyberlab --clean --if-exists < "$SRC/cyberlab.dump"
 
 if [ -f "$SRC/config.tgz" ]; then
     echo "-> restoring configuration"

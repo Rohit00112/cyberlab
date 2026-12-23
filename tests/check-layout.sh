@@ -21,10 +21,28 @@ grep -qx 'COMPOSE_FILE=deploy/compose.yml' .env.example || bad ".env.example lac
 grep -qx 'COMPOSE_FILE=deploy/compose.yml:deploy/compose.prod.yml' .env.production.example || bad ".env.production.example lacks COMPOSE_FILE"
 
 [ -f .env ] || { bad "no .env; run: cp .env.example .env"; exit 1; }
+# Docker silently creates an empty folder for a missing mount source, so check that each one exists.
+compose_check='
+import json, pathlib, sys
+config = json.load(sys.stdin)
+root = pathlib.Path.cwd().resolve()
+if config["name"] != sys.argv[1]:
+    print("project name is not", sys.argv[1])
+for name, service in config["services"].items():
+    paths = [v["source"] for v in service.get("volumes", []) if v["type"] == "bind"]
+    build = service.get("build")
+    if build:
+        paths += [build["context"], str(pathlib.Path(build["context"], build.get("dockerfile", "Dockerfile")))]
+    for path in map(pathlib.Path, paths):
+        # data/ is created when the stack first runs.
+        if path.is_relative_to(root) and not path.is_relative_to(root / "data") and not path.exists():
+            print(f"{name}: {path.relative_to(root)} does not exist")
+'
 compose() { # expected project name, env file, compose files
-  local got
-  got=$(COMPOSE_PROFILES='*' COMPOSE_FILE="$3" docker compose --env-file "$2" config 2>&1) || { bad "$3: $got"; return; }
-  grep -qx "name: $1" <<<"$got" || bad "$3: project name is not $1"
+  local got problems
+  got=$(COMPOSE_PROFILES='*' COMPOSE_FILE="$3" docker compose --env-file "$2" config --format json 2>&1) || { bad "$3: $got"; return; }
+  problems=$(python3 -c "$compose_check" "$1" <<<"$got" 2>&1) || problems="compose check did not run: $problems"
+  [ -z "$problems" ] || bad "$3:"$'\n'"$problems"
 }
 B=deploy/compose.yml
 compose cyberlab .env.example "$B"
