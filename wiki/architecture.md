@@ -1,8 +1,32 @@
 # Architecture Overview
 
-This document records the high-level architecture decisions for IIC CyberLab (MVP).
+Source: the code on 2026-12-23 and the MVP design decisions. This page describes what runs today, not the target. The target is in the [approved design](../docs/superpowers/specs/2026-12-23-rust-backend-design.md). Gaps are in [open decisions](open-decisions.md).
 
-## Logical layers
+## What runs today
+
+| Part | Technology | Source |
+| --- | --- | --- |
+| Website | Next.js | `web/` |
+| Public API | Python, FastAPI | `legacy/api/` |
+| Background jobs | Python, Celery | `legacy/api/app/tasks/` |
+| Internal security core | Rust, Axum. Called only by the Python API and worker | `crates/security-core/` |
+| Docker and WireGuard controllers, production only | Python | `legacy/docker-controller/`, `legacy/wireguard-controller/` |
+| Data and identity | PostgreSQL, Redis, Keycloak | `deploy/` |
+
+## Folders
+
+| Folder | Holds |
+| --- | --- |
+| `crates/` | Rust workspace |
+| `legacy/` | Python that Rust replaces area by area |
+| `web/` | Website |
+| `challenges/` | Challenge catalogue in YAML |
+| `research/` | Offline training scripts, never imported by the application |
+| `deploy/` | Compose files, Dockerfile and service configuration |
+| `tests/` | Checks for the repository layout and the backup scripts |
+| `wiki/`, `docs/superpowers/` | Documentation; working designs and plans |
+
+## Logical layers (MVP)
 
 ```text
 Web Platform (Next.js)  ─┐
@@ -12,7 +36,8 @@ Cyber Range (Docker)     ─┘        (LabProvider abstraction → Proxmox in P
 
 ## Key decisions
 
-1. **Modular monorepo** (`web`, `crates`, `legacy`, `deploy`, `challenges`, `research`).
+1. **Modular monorepo.** The original folders (`apps`, `infrastructure`) were replaced.
+   **Decided 2026-12-23:** the layout is the folder table above.
 2. **Identity** — Keycloak realm `cyberlab`. The web app uses the `web` (public, auth code + PKCE)
    client. The API validates JWTs with the `api` (confidential) client via OIDC discovery + JWKS.
    Users are upserted locally (keyed by Keycloak `sub`) so DB foreign keys work.
@@ -60,7 +85,7 @@ Cyber Range (Docker)     ─┘        (LabProvider abstraction → Proxmox in P
     enforced in the Docker provider, and expiry is enforced by a background maintenance task in
     addition to the lazy read-path (PRD §18/§44). Extended in Phase 7 to Proxmox VMs.
 
-## Deviations from PRD recommendations (all deliberate for MVP)
+## Deviations from PRD recommendations (MVP record; Celery and Proxmox were added later)
 
 | Area | PRD | MVP choice | Why |
 |---|---|---|---|

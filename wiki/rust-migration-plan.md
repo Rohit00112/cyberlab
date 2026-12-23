@@ -1,0 +1,29 @@
+# Rust migration plan
+
+> **Status 2026-12-23.** P0 (clean structure) is in progress on branch `p0-clean-structure`. Next: P1, the Rust front door.
+
+Source: the [approved design](../docs/superpowers/specs/2026-12-23-rust-backend-design.md). This page tracks progress. The design holds the reasons, contracts and rules.
+
+## What is real today
+
+| Area | State | Evidence |
+| --- | --- | --- |
+| Folder layout and Cargo workspace | Real | `Cargo.toml`, `tests/check-layout.sh` |
+| Internal Rust service with 38 routes | Real | `crates/security-core/src/main.rs` |
+| Public API, login, background jobs, lab control | Python | `legacy/api/app/` |
+| Docker and WireGuard controllers | Python | `legacy/docker-controller/`, `legacy/wireguard-controller/` |
+| `domain`, `store`, `labs`, `api`, `worker`, `controllers`, `cli` crates | Not built | Start in P1 |
+| Green CI on GitHub | Not proven | Repaired in `.github/workflows/ci.yml`; needs a push to verify |
+
+## Phases
+
+| Phase | Work | Exit gate |
+| --- | --- | --- |
+| P0 | Repair CI, untrack build output, new layout, wiki ([plan](../docs/superpowers/plans/2026-12-23-p0-clean-structure.md)) | Baseline tests pass, the full stack starts, GitHub Actions is green |
+| P1 | Rust API in front: login, users, health, metrics, proxy to Python, contract tests | Website works through Rust |
+| P2 | Audit, leaderboard, skills, badges, paths, notifications, recommendations | Contract tests pass and that Python is deleted |
+| P3 | Challenges, submissions, hints, scoring, rate limits | Same |
+| P4 | Competitions, teams, freeze, standings, badge awards | Same |
+| P5 | Labs, templates, VPN, providers, worker and controllers; Celery removed | Same, plus a real Docker lab from launch to expiry |
+| P6 | Research datasets, metrics, graph, experiments, GNN serving | Pseudonyms match for the same input |
+| P7 | Command-line tools, migrations, database roles; `legacy/` deleted | No Python in a runtime image; upgrade and restore tested |

@@ -4,7 +4,7 @@
 
 Intelligent Cybersecurity Training, Simulation, Competition & Skill Analytics Platform for Itahari International College.
 
-Source of truth: [`IIC_CyberLab_Proposal_PRD.md`](./IIC_CyberLab_Proposal_PRD.md).
+Documentation: [`wiki/`](./wiki/README.md). Source of truth: the [PRD](./wiki/source/IIC_CyberLab_Proposal_PRD.md), as amended by the [recorded decisions](./wiki/open-decisions.md).
 
 ## Stack
 
@@ -72,7 +72,7 @@ challenges/   seed challenge definitions
 research/     offline Python training scripts
 deploy/       compose files, Dockerfile, Keycloak, Caddy, Postgres, backup, monitoring
 tests/        repository layout and backup checks
-docs/, wiki/  documentation
+wiki/         project documentation; docs/superpowers/ holds working designs and plans
 ```
 
 ## Development workflow
@@ -125,7 +125,7 @@ Set `RESEARCH_DATA_DIR` to relocate exports (default `data/research`).
 ### Operations
 
 Production deployment, observability (JSON logs + Prometheus `/metrics`), backup/restore and
-range-hardening steps are documented in [`docs/OPERATIONS.md`](./docs/OPERATIONS.md). Deploy with:
+range-hardening steps are documented in [`wiki/operations.md`](./wiki/operations.md). Deploy with:
 
 ```bash
 cp .env.production.example .env   # fill real secrets

@@ -15,7 +15,7 @@ Governance
 ----------
 All scripts operate on *exported* pseudonymized artifacts only — never on the
 live database and never on raw identities. Participants appear solely as
-``participant_id`` values. See ``docs/ARCHITECTURE.md`` (decision 9).
+``participant_id`` values. See ``wiki/architecture.md`` (decision 9).
 
 These scripts are intentionally NOT imported by the application and carry no
 optional dependencies by default. Install extras with::

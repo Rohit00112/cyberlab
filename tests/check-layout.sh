@@ -12,7 +12,7 @@ for old in apps infrastructure docker-compose.yml; do
 done
 
 stale=$(git grep -nE 'apps/(api|web|security-core|docker-controller|wireguard-controller)|infrastructure/|docker-compose[a-z0-9.-]*\.yml' \
-  -- . ':!wiki/history' ':!wiki/source' ':!IIC_CyberLab_Proposal_PRD.md' ':!docs/superpowers' ':!tests' ':!deploy/backup/restore.sh')
+  -- . ':!wiki/history' ':!wiki/source' ':!docs/superpowers' ':!tests' ':!deploy/backup/restore.sh')
 [ -z "$stale" ] || bad "old paths are still referenced:"$'\n'"$stale"
 
 [ "$(tr '\n' ' ' < .dockerignore)" = '* !Cargo.toml !Cargo.lock !crates/ ' ] || bad ".dockerignore admits more than the Rust sources"
@@ -31,6 +31,25 @@ compose cyberlab .env.example "$B"
 compose cyberlab .env.example "$B:deploy/compose.proxmox-ipv6.yml"
 compose cyberlab-prod .env.production.example "$B:deploy/compose.prod.yml"
 compose cyberlab-prod .env.production.example "$B:deploy/compose.prod.yml:deploy/compose.monitoring.yml"
+
+for page in wiki/README.md AGENTS.md; do [ -f "$page" ] || bad "$page is missing"; done
+for file in CLAUDE.md GEMINI.md; do
+  [ "$(cat "$file" 2>/dev/null)" = "@AGENTS.md" ] || bad "$file must contain only @AGENTS.md"
+done
+broken=$(python3 - wiki/*.md README.md AGENTS.md <<'PY'
+import pathlib, re, sys
+for name in sys.argv[1:]:
+    page = pathlib.Path(name)
+    if not page.is_file():
+        continue
+    text = re.sub(r"```.*?```", "", page.read_text(encoding="utf-8"), flags=re.S)
+    for target in re.findall(r"\]\(([^)\s]+)\)", text):
+        path = target.split("#")[0]
+        if path and "://" not in path and not (page.parent / path).exists():
+            print(f"{name}: {target}")
+PY
+) || bad "link check did not run"
+[ -z "$broken" ] || bad "broken links:"$'\n'"$broken"
 
 [ "$fail" = 0 ] && echo "layout ok"
 exit "$fail"
