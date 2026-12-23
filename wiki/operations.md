@@ -57,6 +57,11 @@ What production mode enforces automatically:
 
 ### Keycloak in production
 
+> **Warning:** on a new installation, Keycloak imports the development accounts
+> from `deploy/keycloak/realm-export.json`. Their passwords are public, and
+> `admin` has the `sysadmin` role. Before starting Caddy (step 6), change the
+> password of each account or delete it. See [open decisions](open-decisions.md).
+
 Keycloak runs in `start` mode with forwarded proxy headers and a strict public
 hostname behind Caddy. Replace every example hostname in
 `deploy/compose.prod.yml`, `deploy/caddy/Caddyfile`, and the relevant
