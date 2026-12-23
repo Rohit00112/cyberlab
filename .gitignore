@@ -17,7 +17,7 @@ venv/
 out/
 dist/
 build/
-apps/security-core/target/
+target/
 *.egg-info/
 
 # Tests / coverage
@@ -45,4 +45,5 @@ data/
 apps/api/data/
 
 # Isolated git worktrees
-.worktrees/.claude/worktrees/
+.worktrees/
+.claude/worktrees/
