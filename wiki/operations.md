@@ -15,7 +15,8 @@ cp .env.production.example .env
 #    Its COMPOSE_FILE line selects the production stack for every command below.
 
 # 2. Replace cyberlab.example.org/auth.example.org in the production Compose
-#    file and Caddyfile, and in .env values such as CORS_ORIGINS.
+#    file, the Caddyfile and deploy/keycloak/realm-production.json, and in
+#    .env values such as CORS_ORIGINS.
 
 # 3. Build the application images, then start the infrastructure services.
 docker compose build api security-core web celery-worker
@@ -27,7 +28,9 @@ docker compose run --rm --no-deps api alembic upgrade head
 # 5. Create or refresh the limited Rust read/write roles and grants.
 docker compose --profile maintenance run --rm security-core-role-init
 
-# 6. Start the rest of the stack.
+# 6. New installation only: create the first administrator (next section).
+
+# 7. Start the rest of the stack.
 docker compose up -d
 ```
 
@@ -55,16 +58,45 @@ What production mode enforces automatically:
 - Lab instances run with per-instance CPU / memory / pid caps
   (`LAB_CPU_LIMIT`, `LAB_MEMORY_LIMIT_MB`, `LAB_PIDS_LIMIT`).
 
-### Keycloak in production
+### Create the first administrator
 
-> **Warning:** on a new installation, Keycloak imports the development accounts
-> from `deploy/keycloak/realm-export.json`. Their passwords are public, and
-> `admin` has the `sysadmin` role. Before starting Caddy (step 6), change the
-> password of each account or delete it. See [open decisions](open-decisions.md).
+Production imports `deploy/keycloak/realm-production.json`, which has no
+accounts. The `api` client takes its secret from `OIDC_CLIENT_SECRET` in `.env`.
+After step 3, open a shell in the Keycloak container:
+
+```bash
+docker compose exec keycloak bash
+```
+
+In that shell, set the administrator's email address and run the commands. The
+first `kcadm.sh` command asks for `KEYCLOAK_ADMIN_PASSWORD`. The last one asks
+for a new temporary password.
+
+```text
+cd /opt/keycloak/bin
+ADMIN=person@example.org
+./kcadm.sh config credentials --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"
+./kcadm.sh create users -r cyberlab -s username="$ADMIN" -s email="$ADMIN" -s firstName=First -s lastName=Admin -s enabled=true -s emailVerified=true
+./kcadm.sh add-roles -r cyberlab --uusername "$ADMIN" --rolename sysadmin
+./kcadm.sh set-password -r cyberlab --username "$ADMIN" --temporary
+exit
+```
+
+The administrator must choose a new password at the first sign-in.
+
+> **Warning for existing installations:** Keycloak does not import a realm that
+> already exists, so this file changes nothing there. If the installation was
+> created before 2026-12-23, it has the accounts `admin`, `faculty`, `labadmin`,
+> `student` and `researcher` with public passwords, and an `api` client with a
+> public secret. Create your own administrator, then delete those accounts and
+> regenerate the client secret.
+
+### Keycloak in production
 
 Keycloak runs in `start` mode with forwarded proxy headers and a strict public
 hostname behind Caddy. Replace every example hostname in
-`deploy/compose.prod.yml`, `deploy/caddy/Caddyfile`, and the relevant
+`deploy/compose.prod.yml`, `deploy/caddy/Caddyfile`,
+`deploy/keycloak/realm-production.json`, and the relevant
 production `.env` values before deployment. Configure the public API, frontend
 and Keycloak URLs consistently; changing `.env` alone does not change the
 hardcoded production Compose or Caddy hostnames.

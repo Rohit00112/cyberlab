@@ -32,6 +32,7 @@ new_root() { # path
   rm -rf "$1/deploy/backup/archives"
   echo secret > "$1/.env"
   touch "$1/deploy/compose.yml" "$1/deploy/compose.prod.yml" "$1/deploy/keycloak/realm-export.json" \
+    "$1/deploy/keycloak/realm-production.json" \
     "$1/deploy/caddy/Caddyfile" "$1/challenges/a.yaml" "$1/research/train.py"
 }
 
@@ -44,6 +45,7 @@ for db in cyberlab keycloak; do
 done
 listing=$(tar -tzf "$archive/config.tgz" 2>/dev/null)
 for path in .env deploy/compose.yml deploy/compose.prod.yml deploy/keycloak/realm-export.json \
+  deploy/keycloak/realm-production.json \
   deploy/caddy/Caddyfile challenges/a.yaml research/train.py; do
   check "backup contains $path" grep -qx "$path" <<<"$listing"
 done

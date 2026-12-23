@@ -50,6 +50,32 @@ compose cyberlab .env.example "$B:deploy/compose.proxmox-ipv6.yml"
 compose cyberlab-prod .env.production.example "$B:deploy/compose.prod.yml"
 compose cyberlab-prod .env.production.example "$B:deploy/compose.prod.yml:deploy/compose.monitoring.yml"
 
+# The development realm has accounts and a client secret with public values. Production must not import them.
+realm=$(COMPOSE_FILE="$B:deploy/compose.prod.yml" docker compose --env-file .env.production.example config --format json | python3 -c '
+import json, sys
+volumes = json.load(sys.stdin)["services"]["keycloak"]["volumes"]
+files = [v["source"] for v in volumes if "/data/import/" in v["target"]]
+if len(files) != 1:
+    sys.exit(f"production imports {len(files)} realm files, expected 1")
+prod, dev = json.load(open(files[0])), json.load(open("deploy/keycloak/realm-export.json"))
+if prod.get("users"):
+    print("creates accounts:", ", ".join(u["username"] for u in prod["users"]))
+for client in prod["clients"]:
+    if not client.get("publicClient") and client.get("secret") != "${OIDC_CLIENT_SECRET}":
+        print("client", client["clientId"], "does not take its secret from OIDC_CLIENT_SECRET")
+    if any("localhost" in url for url in client["redirectUris"] + client["webOrigins"]):
+        print("client", client["clientId"], "allows localhost")
+# Everything else must match, so that the two files cannot drift apart.
+for realm in (prod, dev):
+    realm.pop("users", None)
+    for client in realm["clients"]:
+        for key in ("secret", "redirectUris", "webOrigins"):
+            client.pop(key, None)
+if prod != dev:
+    print("differs from realm-export.json in more than accounts, secrets and URLs")
+' 2>&1) || bad "realm check did not run: $realm"
+[ -z "$realm" ] || bad "production realm:"$'\n'"$realm"
+
 for page in wiki/README.md AGENTS.md; do [ -f "$page" ] || bad "$page is missing"; done
 for file in CLAUDE.md GEMINI.md; do
   [ "$(cat "$file" 2>/dev/null)" = "@AGENTS.md" ] || bad "$file must contain only @AGENTS.md"

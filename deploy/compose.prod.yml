@@ -109,6 +109,8 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # Read by realm-production.json when the realm is first imported.
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: ${POSTGRES_USER}
@@ -126,7 +128,8 @@ services:
           "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf \"GET /realms/cyberlab/.well-known/openid-configuration HTTP/1.0\\r\\nHost: %s\\r\\n\\r\\n\" \"$$KC_HOSTNAME\" >&3; grep -Eq \"^HTTP/[0-9.]+ 200\" <&3'",
         ]
     volumes:
-      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      # No accounts. Same target as in compose.yml, so it replaces the development realm.
+      - ./keycloak/realm-production.json:/opt/keycloak/data/import/realm-export.json:ro
       - ./keycloak/themes/cyberlab:/opt/keycloak/themes/cyberlab:ro
     ports: !override []
 

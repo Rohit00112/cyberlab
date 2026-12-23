@@ -22,7 +22,7 @@ docker compose exec -T postgres pg_dump -U cyberlab -Fc keycloak >"$DEST/keycloa
 echo "-> configuration & challenge definitions"
 tar -czf "$DEST/config.tgz" \
     .env deploy/compose.yml deploy/compose.prod.yml \
-    deploy/keycloak/realm-export.json \
+    deploy/keycloak/realm-export.json deploy/keycloak/realm-production.json \
     deploy/caddy \
     challenges research
 
