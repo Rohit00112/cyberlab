@@ -104,6 +104,8 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       # Pseudonymized research dataset artifacts (Phase 6), persisted across restarts:
       - ../data/research:/app/data/research
+      # Challenge catalogue for scripts.seed_challenges:
+      - ../challenges:/challenges:ro
     depends_on:
       postgres:
         condition: service_healthy

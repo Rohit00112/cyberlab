@@ -27,8 +27,15 @@ from app.db.base import SessionLocal
 from app.models.challenges import Challenge
 from app.models.users import User
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_DIR = REPO_ROOT / "challenges"
+
+def challenges_root(script: Path) -> Path:
+    """Return the catalogue folder: repo-root in a checkout, ``/challenges`` in the container."""
+    parents = script.parents
+    root = parents[3] if len(parents) > 3 else parents[-1]
+    return root / "challenges"
+
+
+DEFAULT_DIR = challenges_root(Path(__file__).resolve())
 
 REQUIRED_FIELDS = ("title", "description", "category", "difficulty", "points", "flag")
 
