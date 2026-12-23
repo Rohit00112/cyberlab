@@ -1,0 +1,173 @@
+name: cyberlab
+
+services:
+  security-core:
+    build:
+      context: ..
+      dockerfile: deploy/docker/rust.Dockerfile
+    environment:
+      RUST_CORE_SHARED_TOKEN: ${RUST_CORE_SHARED_TOKEN:?Set a 32+ character Rust core token in .env}
+      SECURITY_CORE_DATABASE_URL: postgres://cyberlab:cyberlab@postgres:5432/cyberlab
+      SECURITY_CORE_WRITE_DATABASE_URL: postgres://cyberlab:cyberlab@postgres:5432/cyberlab
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8081/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cyberlab
+      POSTGRES_PASSWORD: cyberlab
+      POSTGRES_DB: cyberlab
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cyberlab"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "6379:6379"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: cyberlab
+      KC_DB_PASSWORD: cyberlab
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_STRICT: "true"
+      KC_HOSTNAME_STRICT_BACKCHANNEL: "false"
+      KC_HTTP_PORT: 8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      - ./keycloak/themes/cyberlab:/opt/keycloak/themes/cyberlab:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf \"GET /realms/cyberlab/.well-known/openid-configuration HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\" >&3; grep -qi \"HTTP/1.0 200\" <&3'",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    ports:
+      - "8080:8080"
+
+  api:
+    build:
+      context: ../legacy/api
+      target: dev
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    env_file: ../.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://cyberlab:cyberlab@postgres:5432/cyberlab
+      REDIS_URL: redis://redis:6379/0
+      OIDC_ISSUER_URL: http://localhost:8080/realms/cyberlab
+      OIDC_WELL_KNOWN_URL: http://keycloak:8080/realms/cyberlab/.well-known/openid-configuration
+      OIDC_CLIENT_ID: api
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-dev-secret-change-me}
+      RUST_CORE_URL: http://security-core:8081
+      RUST_CORE_SHARED_TOKEN: ${RUST_CORE_SHARED_TOKEN:?Set a 32+ character Rust core token in .env}
+    volumes:
+      - ../legacy/api:/app
+      - /app/.venv
+      # Docker socket for lab orchestration (Phase 2+). Scoped and read-mostly:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Pseudonymized research dataset artifacts (Phase 6), persisted across restarts:
+      - ../data/research:/app/data/research
+      # Challenge catalogue for scripts.seed_challenges:
+      - ../challenges:/challenges:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      security-core:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  celery-worker:
+    build:
+      context: ../legacy/api
+      target: dev
+    command: ["celery", "-A", "app.worker:celery_app", "worker", "--beat", "--loglevel=info"]
+    env_file: ../.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://cyberlab:cyberlab@postgres:5432/cyberlab
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      RUST_CORE_URL: http://security-core:8081
+      RUST_CORE_SHARED_TOKEN: ${RUST_CORE_SHARED_TOKEN:?Set a 32+ character Rust core token in .env}
+    volumes:
+      - ../legacy/api:/app
+      - /app/.venv
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ../data/research:/app/data/research
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+      security-core:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ../web
+      target: dev
+    command: ["pnpm", "dev"]
+    environment:
+      NEXT_PUBLIC_API_BASE: http://localhost:8000/api/v1
+      NEXT_PUBLIC_KEYCLOAK_ISSUER: http://localhost:8080/realms/cyberlab
+      NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: web
+      NEXT_PUBLIC_WEB_ORIGIN: http://localhost:3000
+      KEYCLOAK_INTERNAL_ISSUER: http://keycloak:8080/realms/cyberlab
+      API_INTERNAL_BASE: http://api:8000/api/v1
+      CI: "true"
+      NPM_CONFIG_CONFIRM_MODULES_PURGE: "false"
+    volumes:
+      - ../web:/app
+      - /app/node_modules
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+  redisdata:
+  web_node_modules:
