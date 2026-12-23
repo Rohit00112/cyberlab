@@ -9,9 +9,6 @@ jobs:
   security-core:
     name: Rust security core
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/security-core
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -21,9 +18,13 @@ jobs:
       - run: cargo test --locked
       - run: cargo build --locked
       - name: Rust/Python RBAC policy parity
-        run: python3 ../../apps/security-core/tools/check_policy_parity.py
+        run: python3 crates/security-core/tools/check_policy_parity.py
       - name: Rust/Python competition transition parity
-        run: python3 tools/check_competition_parity.py
+        run: python3 crates/security-core/tools/check_competition_parity.py
+      - name: Repository layout and compose files
+        run: cp .env.example .env && bash tests/check-layout.sh
+      - name: Backup and restore paths
+        run: bash tests/backup-paths.sh
 
   api:
     name: API (lint + tests)
@@ -53,7 +54,7 @@ jobs:
           --health-retries 5
     defaults:
       run:
-        working-directory: apps/api
+        working-directory: legacy/api
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v4
@@ -65,11 +66,11 @@ jobs:
       - name: Sync dependencies
         run: uv sync --frozen
       - name: Lint (ruff)
-        run: uv run ruff check app scripts tests research
+        run: uv run ruff check app scripts tests && uv run ruff check --config pyproject.toml ../../research
       # A service container that mounts repository files blocks checkout, so the
       # test database is created here instead of by the Postgres init folder.
       - name: Create the test database
-        run: psql postgres://cyberlab:cyberlab@localhost:5432/cyberlab -v ON_ERROR_STOP=1 -f ../../infrastructure/docker/postgres-init/02-test-db.sql
+        run: psql postgres://cyberlab:cyberlab@localhost:5432/cyberlab -v ON_ERROR_STOP=1 -f ../../deploy/postgres/init/02-test-db.sql
       - name: Tests (pytest + coverage)
         env:
           DATABASE_URL: postgresql+asyncpg://cyberlab:cyberlab@localhost:5432/cyberlab
@@ -80,7 +81,7 @@ jobs:
       - name: Build Rust binary for live API/DB parity
         uses: dtolnay/rust-toolchain@stable
       - name: Compile Rust integration target
-        run: cargo build --locked --manifest-path ../security-core/Cargo.toml
+        run: cargo build --locked --manifest-path ../../Cargo.toml
       - name: Live Rust/PostgreSQL/API parity (isolated database)
         env:
           DATABASE_URL: postgresql+asyncpg://cyberlab:cyberlab@localhost:5432/cyberlab
@@ -93,7 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/web
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -103,7 +104,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: apps/web/pnpm-lock.yaml
+          cache-dependency-path: web/pnpm-lock.yaml
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Lint (eslint)

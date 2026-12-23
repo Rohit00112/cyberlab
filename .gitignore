@@ -38,11 +38,14 @@ logs/
 
 # Docker / infra ephemeral
 *.pid
-apps/api/celerybeat-schedule*
+legacy/api/celerybeat-schedule*
 
 # Research dataset artifacts (Phase 6)
 data/
-apps/api/data/
+legacy/api/data/
+
+# Backup archives contain .env and database dumps
+deploy/backup/archives/
 
 # Isolated git worktrees
 .worktrees/

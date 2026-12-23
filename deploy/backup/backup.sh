@@ -5,12 +5,12 @@ set -euo pipefail
 # configuration, challenge definitions, and research artifacts. Lab instances
 # are disposable and deliberately NOT backed up.
 #
-# Run from the repo root:  ./infrastructure/backup/backup.sh
-# Archives land in infrastructure/backup/archives/<timestamp>/.
+# Run from the repo root:  ./deploy/backup/backup.sh
+# Archives land in deploy/backup/archives/<timestamp>/.
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-DEST="$(dirname "$0")/archives/$STAMP"
+DEST="$REPO_ROOT/deploy/backup/archives/$STAMP"
 mkdir -p "$DEST"
 
 cd "$REPO_ROOT"
@@ -21,10 +21,10 @@ docker compose exec -T postgres pg_dump -U cyberlab -Fc keycloak >"$DEST/keycloa
 
 echo "-> configuration & challenge definitions"
 tar -czf "$DEST/config.tgz" \
-    .env docker-compose.yml docker-compose.prod.yml \
-    infrastructure/keycloak/realm-export.json \
-    infrastructure/caddy \
-    challenges apps/api/research 2>/dev/null || true
+    .env deploy/compose.yml deploy/compose.prod.yml \
+    deploy/keycloak/realm-export.json \
+    deploy/caddy \
+    challenges research
 
 if [ -d data/research ]; then
     echo "-> research artifacts"

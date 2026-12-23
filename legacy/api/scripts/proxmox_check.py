@@ -12,7 +12,7 @@ infrastructure needed to launch labs is actually present:
 
 Run from anywhere the API settings are available (repo root .env):
 
-    uv run --project apps/api python -m scripts.proxmox_check
+    uv run --project legacy/api python -m scripts.proxmox_check
 
 Exits 0 when proxmox is ready, 1 when something is missing/unreachable.
 When ``LAB_PROVIDER != "proxmox"`` the check is skipped (exit 0).

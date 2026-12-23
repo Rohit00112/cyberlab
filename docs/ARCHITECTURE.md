@@ -12,7 +12,7 @@ Cyber Range (Docker)     ─┘        (LabProvider abstraction → Proxmox in P
 
 ## Key decisions
 
-1. **Modular monorepo** (`apps/web`, `apps/api`, `infrastructure`, `challenges`, `docs`).
+1. **Modular monorepo** (`web`, `crates`, `legacy`, `deploy`, `challenges`, `research`).
 2. **Identity** — Keycloak realm `cyberlab`. The web app uses the `web` (public, auth code + PKCE)
    client. The API validates JWTs with the `api` (confidential) client via OIDC discovery + JWKS.
    Users are upserted locally (keyed by Keycloak `sub`) so DB foreign keys work.
@@ -30,7 +30,7 @@ Cyber Range (Docker)     ─┘        (LabProvider abstraction → Proxmox in P
 6. **Development** — Docker Compose (postgres, redis, keycloak, api hot-reload, web `next dev`).
    Production build uses `standalone` output + `python:3.13-slim` multi-stage images.
 7. **Challenge catalogue as data** — seeds live in `challenges/*.yaml` (per category) and are
-   loaded idempotently by slug via `apps/api/scripts/seed_challenges.py`. Only flag hashes are
+   loaded idempotently by slug via `legacy/api/scripts/seed_challenges.py`. Only flag hashes are
    stored; YAML plaintext is dev-only.
 8. **Adaptive surfaces** — recommendations (`/recommendations/challenges`), learning paths
    (sequential unlock), and difficulty analytics feed the student-facing UI (dashboard, `/skills`,
@@ -45,7 +45,7 @@ Cyber Range (Docker)     ─┘        (LabProvider abstraction → Proxmox in P
 10. **Experiments never run in the app** — the API only records an **experiment registry**
     (`ResearchExperiment`: name, model ref, params, metrics, status) and serves a live-readable
     **knowledge graph** (`/research/graph`). ML/GNN training happens fully offline in
-    `apps/api/research/` against exported datasets (`build_graph.py` → `features.py` →
+    `research/` against exported datasets (`build_graph.py` → `features.py` →
     `train_gnn.py`), so researchers iterate without optional deps baked into the platform.
 11. **Datasets are delete/expire-visible** — expired downloads return 410 Gone; deletion audits
     `research.dataset.download`/delete and is restricted to dataset owners or `user.manage`.

@@ -1,7 +1,7 @@
 """Seed canonical badges (PRD §34, Phase 4).
 
 Idempotent: badges are keyed on code and skipped when already present.
-Run via: apps/api/.venv/bin/python -m scripts.seed_badges
+Run via: legacy/api/.venv/bin/python -m scripts.seed_badges
 """
 from __future__ import annotations
 

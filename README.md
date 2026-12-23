@@ -37,6 +37,10 @@ docker compose exec api uv run alembic upgrade head
 | Keycloak admin | http://localhost:8080/admin |
 | Postgres | localhost:5432 (cyberlab / cyberlab) |
 
+**Upgrading an existing checkout:** add `COMPOSE_FILE=deploy/compose.yml` to your `.env`.
+In production, use `COMPOSE_FILE=deploy/compose.yml:deploy/compose.prod.yml`.
+Your database volumes are kept, because the project names did not change.
+
 ### Seeded accounts (Keycloak realm `cyberlab`)
 
 | Username | Password | Roles |
@@ -61,17 +65,20 @@ docker compose exec api uv run python -m scripts.seed_challenges
 ## Repository layout
 
 ```text
-apps/web/      Next.js frontend
-apps/api/      FastAPI backend + Alembic migrations
-infrastructure/  docker, keycloak realm, lab images
-challenges/      seed challenge definitions
-docs/           architecture decisions, security notes
+crates/       Rust workspace (today: the internal security core)
+legacy/       Python being replaced by Rust: API, Docker and WireGuard controllers
+web/          Next.js frontend
+challenges/   seed challenge definitions
+research/     offline Python training scripts
+deploy/       compose files, Dockerfile, Keycloak, Caddy, Postgres, backup, monitoring
+tests/        repository layout and backup checks
+docs/, wiki/  documentation
 ```
 
 ## Development workflow
 
 - Compose runs the API with `--reload` and the web app with `next dev`; both hot-reload on save.
-- Backend deps are managed with `uv` (see `apps/api/pyproject.toml`).
+- Backend deps are managed with `uv` (see `legacy/api/pyproject.toml`).
 - Migrations: `docker compose exec api uv run alembic revision --autogenerate -m "..."`.
 - Tests: `docker compose exec api uv run pytest`.
 - Lint: `uv run ruff check app scripts tests` (API) and `pnpm lint && pnpm exec tsc --noEmit` (web).
@@ -107,9 +114,9 @@ stale/foreign/non-running sessions.
   challenge difficulty) and a knowledge graph (skills/challenges/categories with
   `requires`/`in`/`parent`/`co_solved`/`step` edges).
 - **Experiment registry** — a ledger for offline ML runs; the API never executes models.
-- **Offline scripts** — `apps/api/research/` (`build_graph.py` → `features.py` → `train_gnn.py`)
+- **Offline scripts** — `research/` (`build_graph.py` → `features.py` → `train_gnn.py`)
   turn an exported graph + submissions into a networkx graph and a sample torch-geometric
-  link-prediction GNN. Optional deps: `python -m pip install -r apps/api/research/requirements-optional.txt`.
+  link-prediction GNN. Optional deps: `python -m pip install -r research/requirements-optional.txt`.
 - **Recommendation logs** — every served recommendation is recorded (deduped per
   user/challenge/day) so recommendation-quality metrics work offline.
 
@@ -122,7 +129,7 @@ range-hardening steps are documented in [`docs/OPERATIONS.md`](./docs/OPERATIONS
 
 ```bash
 cp .env.production.example .env   # fill real secrets
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose up -d --build
 ```
 
 ## Phases

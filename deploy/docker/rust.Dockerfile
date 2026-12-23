@@ -1,8 +1,8 @@
 FROM rust:1.90-bookworm AS builder
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
-COPY src ./src
-RUN cargo build --release --locked
+COPY crates ./crates
+RUN cargo build --release --locked -p cyberlab-security-core
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \

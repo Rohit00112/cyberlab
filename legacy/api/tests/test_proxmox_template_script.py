@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "proxmox_template.sh"
+SCRIPT = Path(__file__).resolve().parents[3] / "deploy/proxmox/proxmox_template.sh"
 
 
 @pytest.fixture

@@ -3,7 +3,8 @@ name: cyberlab
 services:
   security-core:
     build:
-      context: ./apps/security-core
+      context: ..
+      dockerfile: deploy/docker/rust.Dockerfile
     environment:
       RUST_CORE_SHARED_TOKEN: ${RUST_CORE_SHARED_TOKEN:?Set a 32+ character Rust core token in .env}
       SECURITY_CORE_DATABASE_URL: postgres://cyberlab:cyberlab@postgres:5432/cyberlab
@@ -26,7 +27,7 @@ services:
       POSTGRES_DB: cyberlab
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./infrastructure/docker/postgres-init:/docker-entrypoint-initdb.d:ro
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U cyberlab"]
       interval: 5s
@@ -66,8 +67,8 @@ services:
       postgres:
         condition: service_healthy
     volumes:
-      - ./infrastructure/keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
-      - ./infrastructure/keycloak/themes/cyberlab:/opt/keycloak/themes/cyberlab:ro
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      - ./keycloak/themes/cyberlab:/opt/keycloak/themes/cyberlab:ro
     healthcheck:
       test:
         [
@@ -83,10 +84,10 @@ services:
 
   api:
     build:
-      context: ./apps/api
+      context: ../legacy/api
       target: dev
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
-    env_file: .env
+    env_file: ../.env
     environment:
       DATABASE_URL: postgresql+asyncpg://cyberlab:cyberlab@postgres:5432/cyberlab
       REDIS_URL: redis://redis:6379/0
@@ -97,12 +98,12 @@ services:
       RUST_CORE_URL: http://security-core:8081
       RUST_CORE_SHARED_TOKEN: ${RUST_CORE_SHARED_TOKEN:?Set a 32+ character Rust core token in .env}
     volumes:
-      - ./apps/api:/app
+      - ../legacy/api:/app
       - /app/.venv
       # Docker socket for lab orchestration (Phase 2+). Scoped and read-mostly:
       - /var/run/docker.sock:/var/run/docker.sock
       # Pseudonymized research dataset artifacts (Phase 6), persisted across restarts:
-      - ./data/research:/app/data/research
+      - ../data/research:/app/data/research
     depends_on:
       postgres:
         condition: service_healthy
@@ -117,10 +118,10 @@ services:
 
   celery-worker:
     build:
-      context: ./apps/api
+      context: ../legacy/api
       target: dev
     command: ["celery", "-A", "app.worker:celery_app", "worker", "--beat", "--loglevel=info"]
-    env_file: .env
+    env_file: ../.env
     environment:
       DATABASE_URL: postgresql+asyncpg://cyberlab:cyberlab@postgres:5432/cyberlab
       REDIS_URL: redis://redis:6379/0
@@ -129,10 +130,10 @@ services:
       RUST_CORE_URL: http://security-core:8081
       RUST_CORE_SHARED_TOKEN: ${RUST_CORE_SHARED_TOKEN:?Set a 32+ character Rust core token in .env}
     volumes:
-      - ./apps/api:/app
+      - ../legacy/api:/app
       - /app/.venv
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./data/research:/app/data/research
+      - ../data/research:/app/data/research
     depends_on:
       postgres:
         condition: service_healthy
@@ -144,7 +145,7 @@ services:
 
   web:
     build:
-      context: ./apps/web
+      context: ../web
       target: dev
     command: ["pnpm", "dev"]
     environment:
@@ -157,7 +158,7 @@ services:
       CI: "true"
       NPM_CONFIG_CONFIRM_MODULES_PURGE: "false"
     volumes:
-      - ./apps/web:/app
+      - ../web:/app
       - /app/node_modules
     depends_on:
       - api

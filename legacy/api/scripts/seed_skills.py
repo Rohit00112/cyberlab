@@ -1,7 +1,7 @@
 """Seed the skill taxonomy (PRD §26) and reconcile challenge links.
 
 Idempotent: skills are keyed on a stable slug and skipped when present.
-Run via the API venv: apps/api/.venv/bin/python -m scripts.seed_skills
+Run via the API venv: legacy/api/.venv/bin/python -m scripts.seed_skills
 """
 import sys
 from pathlib import Path

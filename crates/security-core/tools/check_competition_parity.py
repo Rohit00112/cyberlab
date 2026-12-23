@@ -17,8 +17,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-BINARY = ROOT / "apps/security-core/target/debug/cyberlab-security-core"
-POLICY = ROOT / "apps/api/app/core/competition_transitions.py"
+BINARY = ROOT / "target/debug/cyberlab-security-core"
+POLICY = ROOT / "legacy/api/app/core/competition_transitions.py"
 
 
 def python_transitions():

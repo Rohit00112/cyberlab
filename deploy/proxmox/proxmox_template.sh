@@ -5,7 +5,7 @@
 # sensitive passwords in a checked-in file or publish a reusable password.
 # Example (SSH key recommended):
 #   sudo PVMID=9002 PM_BRIDGE=vmbr2 PM_SSH_KEY=/root/.ssh/id_ed25519.pub \
-#     ./scripts/proxmox_template.sh
+#     ./deploy/proxmox/proxmox_template.sh
 # Optional: PM_CI_PASS (console login), PM_DISK_GB (default 8),
 # PM_IMAGE_CACHE_DIR, PM_IMAGE_URL, PM_IMAGE_SHA512 (pinned image checksum),
 # PM_AGENT_WAIT_SECONDS (default 300), PM_NAME, PM_STORAGE, PM_MEMORY, PM_CORES.

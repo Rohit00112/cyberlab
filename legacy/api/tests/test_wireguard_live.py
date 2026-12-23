@@ -23,7 +23,7 @@ from app.models.vpn_scoring import VPNPeer
 from app.services import vpn
 
 ROOT = Path(__file__).resolve().parents[3]
-CONTROLLER = ROOT / "apps/wireguard-controller/controller.py"
+CONTROLLER = ROOT / "legacy/wireguard-controller/controller.py"
 KEY = base64.b64encode(bytes(range(32))).decode("ascii")
 TOKEN = "integration-only-" + "a" * 48
 

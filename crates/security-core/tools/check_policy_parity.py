@@ -18,8 +18,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-POLICY = ROOT / "apps/api/app/core/permissions.py"
-BINARY = ROOT / "apps/security-core/target/debug/cyberlab-security-core"
+POLICY = ROOT / "legacy/api/app/core/permissions.py"
+BINARY = ROOT / "target/debug/cyberlab-security-core"
 
 
 def load_policy():
@@ -43,7 +43,7 @@ def expand(role_map, roles):
 
 def main():
     if not BINARY.is_file():
-        raise SystemExit("Build Rust first: cd apps/security-core && cargo build --locked")
+        raise SystemExit("Build Rust first: cargo build --locked")
     policy = load_policy()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))

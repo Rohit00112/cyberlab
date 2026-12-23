@@ -1,6 +1,7 @@
 name: cyberlab-prod
 
-# Production deployment. Overrides/extends docker-compose.yml (docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build).
+# Production deployment. Extends compose.yml. With COMPOSE_FILE from
+# .env.production.example in .env, run: docker compose up -d --build
 # All services run production images; only Caddy publishes ports (80/443).
 services:
   # Only this isolated controller can reach the host Docker Engine. Its
@@ -8,7 +9,7 @@ services:
   # by CyberLab; no unrestricted Engine API reaches API or Celery.
   docker-controller:
     build:
-      context: ./apps/docker-controller
+      context: ../legacy/docker-controller
     network_mode: none
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -29,7 +30,7 @@ services:
   wireguard-controller:
     profiles: [wireguard]
     build:
-      context: ./apps/wireguard-controller
+      context: ../legacy/wireguard-controller
     network_mode: host
     cap_drop: [ALL]
     cap_add: [NET_ADMIN]
@@ -66,7 +67,7 @@ services:
       SECURITY_CORE_DB_PASSWORD: ${SECURITY_CORE_DB_PASSWORD:?Set a URL-safe password for Rust's read-only DB role}
       SECURITY_CORE_WRITE_DB_PASSWORD: ${SECURITY_CORE_WRITE_DB_PASSWORD:?Set a URL-safe password for Rust's write DB role}
     volumes:
-      - ./infrastructure/docker/security-core-role.sql:/setup/security-core-role.sql:ro
+      - ./postgres/security-core-role.sql:/setup/security-core-role.sql:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -79,7 +80,7 @@ services:
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - ./infrastructure/docker/verify-security-core-role.sql:/verify/verify-security-core-role.sql:ro
+      - ./postgres/verify-security-core-role.sql:/verify/verify-security-core-role.sql:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -94,7 +95,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       # Fresh production volumes initialize only the Keycloak database.
       # The developer-only cyberlab_test database must never be created here.
-      - ./infrastructure/docker/postgres-init/01-create-keycloak-db.sql:/docker-entrypoint-initdb.d/01-create-keycloak-db.sql:ro
+      - ./postgres/init/01-create-keycloak-db.sql:/docker-entrypoint-initdb.d/01-create-keycloak-db.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
     ports: !override []      # never expose DB on the host in prod
@@ -125,16 +126,16 @@ services:
           "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf \"GET /realms/cyberlab/.well-known/openid-configuration HTTP/1.0\\r\\nHost: %s\\r\\n\\r\\n\" \"$$KC_HOSTNAME\" >&3; grep -Eq \"^HTTP/[0-9.]+ 200\" <&3'",
         ]
     volumes:
-      - ./infrastructure/keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
-      - ./infrastructure/keycloak/themes/cyberlab:/opt/keycloak/themes/cyberlab:ro
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      - ./keycloak/themes/cyberlab:/opt/keycloak/themes/cyberlab:ro
     ports: !override []
 
   api:
     build:
-      context: ./apps/api
+      context: ../legacy/api
       target: prod
     command: ["sh", "-c", "python -m scripts.verify_config && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --workers 2"]
-    env_file: .env
+    env_file: ../.env
     environment:
       ENVIRONMENT: production
       DEBUG: "false"
@@ -154,7 +155,7 @@ services:
     volumes: !override
       - docker_control:/run/cyberlab-docker-control
       - wireguard_control:/run/cyberlab-wireguard
-      - ./data/research:/app/data/research
+      - ../data/research:/app/data/research
     depends_on:
       postgres:
         condition: service_healthy
@@ -169,7 +170,7 @@ services:
 
   web:
     build:
-      context: ./apps/web
+      context: ../web
       target: prod
       args:
         # These must match the runtime public origins below.
@@ -195,7 +196,7 @@ services:
 
   celery-worker:
     build:
-      context: ./apps/api
+      context: ../legacy/api
       target: prod
     command: ["celery", "-A", "app.worker:celery_app", "worker", "--beat", "--loglevel=info"]
     environment:
@@ -213,7 +214,7 @@ services:
     volumes: !override
       - docker_control:/run/cyberlab-docker-control
       - wireguard_control:/run/cyberlab-wireguard
-      - ./data/research:/app/data/research
+      - ../data/research:/app/data/research
     depends_on:
       docker-controller:
         condition: service_healthy
@@ -227,7 +228,7 @@ services:
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

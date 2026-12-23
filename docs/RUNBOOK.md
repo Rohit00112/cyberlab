@@ -6,8 +6,8 @@ Comprehensive operational guide for running, maintaining, and troubleshooting Cy
 
 ## 1. Quick Architecture Reference
 
-- **Backend API**: FastAPI (`apps/api`) running with Python 3.13 / Uvicorn
-- **Frontend**: Next.js 14 (`apps/web`)
+- **Backend API**: FastAPI (`legacy/api`) running with Python 3.13 / Uvicorn
+- **Frontend**: Next.js 16 (`web`)
 - **Database**: PostgreSQL 16 with async SQLAlchemy + Alembic migrations
 - **Identity & Access**: Keycloak (`/realms/cyberlab`) with JWT verification
 - **Lab Infrastructure**: Pluggable provider system (`docker`, `proxmox`, `fake`)
@@ -63,18 +63,18 @@ When using Proxmox:
 
 ### 2.3 Readiness Check & Automated Template Build
 
-Two helper scripts ship in `apps/api/scripts/`:
+Two helper scripts ship in `legacy/api/scripts/`, and the template script in `deploy/proxmox/`:
 
 - **`proxmox_check.py`** — run from the repository root, where the API `.env` is available, to check endpoint/auth, node, storage, bridge, template VMID, free VMID, and the token's effective clone/configuration/guest-agent/storage privileges. Exits non-zero until everything passes:
   ```bash
   cd "$REPO_ROOT"           # so it reads the root .env
-  apps/api/.venv/bin/python apps/api/scripts/proxmox_check.py
+  legacy/api/.venv/bin/python legacy/api/scripts/proxmox_check.py
   ```
-- **`proxmox_smoke.py`** — opt-in live test: run from the repository root with `LAB_PROVIDER=proxmox PYTHONPATH=apps/api uv run --project apps/api python -m scripts.proxmox_smoke --run`. It clones one uniquely named disposable VM, waits for startup and guest-agent flag installation, verifies the flag inside the guest, then deletes the VM only after confirming the exact clone identity. Without `--run`, it only checks readiness. If cleanup fails, inspect the printed VMID/name and resolve it manually.
+- **`proxmox_smoke.py`** — opt-in live test: run from the repository root with `LAB_PROVIDER=proxmox PYTHONPATH=legacy/api uv run --project legacy/api python -m scripts.proxmox_smoke --run`. It clones one uniquely named disposable VM, waits for startup and guest-agent flag installation, verifies the flag inside the guest, then deletes the VM only after confirming the exact clone identity. Without `--run`, it only checks readiness. If cleanup fails, inspect the printed VMID/name and resolve it manually.
 - **`proxmox_template.sh`** — run **on the PVE host as root** to build a cloud-init base template. It bakes `qemu-guest-agent` into a Debian cloud image **offline** with `virt-customize` (`apt install -y libguestfs-tools` first), imports it, attaches a cloud-init drive, and converts it to a template — no guest boot required:
   ```bash
   apt-get update && apt-get install -y libguestfs-tools
-  sudo PVMID=9000 PM_STORAGE=local-lvm PM_BRIDGE=vmbr1 apps/api/scripts/proxmox_template.sh
+  sudo PVMID=9000 PM_STORAGE=local-lvm PM_BRIDGE=vmbr1 deploy/proxmox/proxmox_template.sh
   ```
   Then set `LAB_IMAGE=9000` in the API `.env` and restart the API. Customize via `PVMID`, `PM_STORAGE`, `PM_BRIDGE`, `PM_MEMORY`, `PM_CORES`, `PM_DISK_GB`, `PM_IMAGE_URL`, `PM_CI_USER`, `PM_CI_PASS`, `PM_SSH_KEY`.
 

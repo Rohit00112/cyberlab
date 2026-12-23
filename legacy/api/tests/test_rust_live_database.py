@@ -60,14 +60,14 @@ pytestmark = [
 ROOT = Path(__file__).resolve().parents[3]
 BINARY = Path(os.environ.get(
     "RUST_CORE_TEST_BINARY",
-    str(ROOT / "apps/security-core/target/debug/cyberlab-security-core"),
+    str(ROOT / "target/debug/cyberlab-security-core"),
 ))
 
 
 @pytest.fixture
 async def live_rust_database():
     if not await asyncio.to_thread(BINARY.is_file):
-        pytest.fail("Rust binary missing: cd apps/security-core && cargo build --locked")
+        pytest.fail("Rust binary missing: cargo build --locked")
 
     base = get_settings().database_url
     admin_dsn = base.replace("postgresql+asyncpg://", "postgresql://", 1)

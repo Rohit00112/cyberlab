@@ -4,7 +4,7 @@ Production-oriented notes for IIC CyberLab (Phase 7, PRD §47–§53).
 
 ## Deployment
 
-Run the production stack using `docker-compose.prod.yml`, which overrides the dev
+Run the production stack using `deploy/compose.prod.yml`, which overrides the dev
 compose and publishes **only** Caddy ports 80/443. On a fresh installation,
 apply schema migrations and initialize the restricted Rust database roles
 before starting the API and Rust service:
@@ -12,22 +12,23 @@ before starting the API and Rust service:
 ```bash
 # 1. Prepare a production .env from the template (fill REAL secrets)
 cp .env.production.example .env
+#    Its COMPOSE_FILE line selects the production stack for every command below.
 
 # 2. Replace cyberlab.example.org/auth.example.org in the production Compose
 #    file and Caddyfile, and in .env values such as CORS_ORIGINS.
 
 # 3. Build the application images, then start the infrastructure services.
-docker compose -f docker-compose.yml -f docker-compose.prod.yml build api security-core web celery-worker
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d postgres redis keycloak
+docker compose build api security-core web celery-worker
+docker compose up -d postgres redis keycloak
 
 # 4. Run Alembic migrations without triggering the API's Rust health dependency.
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps api alembic upgrade head
+docker compose run --rm --no-deps api alembic upgrade head
 
 # 5. Create or refresh the limited Rust read/write roles and grants.
-docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile maintenance run --rm security-core-role-init
+docker compose --profile maintenance run --rm security-core-role-init
 
 # 6. Start the rest of the stack.
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+docker compose up -d
 ```
 
 Re-run step 5 after schema migrations that add or change fields accessed by
@@ -58,14 +59,14 @@ What production mode enforces automatically:
 
 Keycloak runs in `start` mode with forwarded proxy headers and a strict public
 hostname behind Caddy. Replace every example hostname in
-`docker-compose.prod.yml`, `infrastructure/caddy/Caddyfile`, and the relevant
+`deploy/compose.prod.yml`, `deploy/caddy/Caddyfile`, and the relevant
 production `.env` values before deployment. Configure the public API, frontend
 and Keycloak URLs consistently; changing `.env` alone does not change the
 hardcoded production Compose or Caddy hostnames.
 
 ### Proxmox template preparation (operator action, staging only)
 
-The repository script `apps/api/scripts/proxmox_template.sh` must be copied to
+The repository script `deploy/proxmox/proxmox_template.sh` must be copied to
 and run **on the Proxmox node**, not on the Mac API host. It is a new-template
 builder, not an in-place repair tool: choose a fresh numeric `PVMID` and an
 approved isolated `PM_BRIDGE`. **Do not run it with an existing VMID** (in the
@@ -119,7 +120,7 @@ live smoke test as part of the normal Python unit suite.
 If a Proxmox hostname works with `curl -6` but hangs with `curl -4`, the API
 container may be selecting an unusable IPv4 route. CyberLab normally uses the
 default dual-stack-capable HTTPX behavior and an IPv4 Compose bridge. The
-optional `docker-compose.proxmox-ipv6.yml` overlay adds a separate IPv6 bridge
+optional `deploy/compose.proxmox-ipv6.yml` overlay adds a separate IPv6 bridge
 to only the API and worker, preserving the default IPv4 inter-service network
 and DNS aliases. It also sets `PROXMOX_FORCE_IPV6=true` on those two services.
 Both are required: enabling an IPv6 network alone does not force HTTPX
@@ -129,11 +130,11 @@ away from a broken IPv4 address. TLS verification remains controlled by
 Validate the configuration without modifying running services:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.proxmox-ipv6.yml config --quiet
+COMPOSE_FILE=deploy/compose.yml:deploy/compose.proxmox-ipv6.yml docker compose config --quiet
 ```
 
-Applying the overlay with `docker compose -f docker-compose.yml -f
-docker-compose.proxmox-ipv6.yml up -d` **recreates the API and worker** but
+Applying the overlay with `COMPOSE_FILE=deploy/compose.yml:deploy/compose.proxmox-ipv6.yml
+docker compose up -d` **recreates the API and worker** but
 should leave the default Compose network and other services unchanged. Confirm
 the proposed changes and arrange a short API maintenance window. Removing the
 overlay and running the base Compose file again returns those two services to
@@ -250,7 +251,7 @@ refusing the clone if a member becomes invalid or overlaps another subnet
 since the readiness check. This is a configuration safeguard, not proof of
 firewall or VPN isolation. For a one-VM disposable test on an approved pool
 VNet, after verifying the operator-created VNet and explicit VM cleanup
-authority, run from `apps/api`:
+authority, run from `legacy/api`:
 
 ```bash
 uv run python -m scripts.proxmox_smoke --run --vnet clab001
@@ -268,9 +269,8 @@ not establish student-to-student or WireGuard access isolation.
   per-status lab instance gauges. Enable the bundled stack with:
 
   ```bash
-  docker compose -f docker-compose.yml -f docker-compose.prod.yml \
-                 -f infrastructure/monitoring/docker-compose.monitoring.yml \
-                 up -d prometheus grafana
+  COMPOSE_FILE=deploy/compose.yml:deploy/compose.prod.yml:deploy/compose.monitoring.yml \
+    docker compose up -d prometheus grafana
   ```
 
 - Audit events (PRD §48) are recorded in the `audit_logs` table and viewable in
@@ -287,8 +287,8 @@ off-host archives copy the expected RPO is one backup interval and RTO is the
 time to `restore.sh` + `up -d --build` (~minutes).
 
 ```bash
-./infrastructure/backup/backup.sh                 # writes archives/<timestamp>/
-./infrastructure/backup/restore.sh archives/<ts>/ # restores cyberlab DB + config
+./deploy/backup/backup.sh                                # writes deploy/backup/archives/<timestamp>/
+./deploy/backup/restore.sh deploy/backup/archives/<ts>/  # restores cyberlab DB + config
 ```
 
 Scheduled off-host copies (e.g. `rsync`/`restic` to a remote encrypted target)
