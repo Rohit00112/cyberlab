@@ -42,8 +42,15 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-        volumes:
-          - ./infrastructure/docker/postgres-init:/docker-entrypoint-initdb.d:ro
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: apps/api
@@ -59,10 +66,17 @@ jobs:
         run: uv sync --frozen
       - name: Lint (ruff)
         run: uv run ruff check app scripts tests research
+      # A service container that mounts repository files blocks checkout, so the
+      # test database is created here instead of by the Postgres init folder.
+      - name: Create the test database
+        run: psql postgres://cyberlab:cyberlab@localhost:5432/cyberlab -v ON_ERROR_STOP=1 -f ../../infrastructure/docker/postgres-init/02-test-db.sql
       - name: Tests (pytest + coverage)
         env:
           DATABASE_URL: postgresql+asyncpg://cyberlab:cyberlab@localhost:5432/cyberlab
+          REDIS_URL: redis://localhost:6379/0
         run: uv run pytest --cov=app --cov-report=term-missing --cov-fail-under=50
+      - name: Docker controller tests
+        run: uv run pytest -q ../docker-controller
       - name: Build Rust binary for live API/DB parity
         uses: dtolnay/rust-toolchain@stable
       - name: Compile Rust integration target
@@ -95,6 +109,12 @@ jobs:
       - name: Lint (eslint)
         run: pnpm lint
       - name: Typecheck
-        run: pnpm exec tsc --noEmit
+        run: pnpm typecheck
       - name: Build
+        env:
+          NEXT_PUBLIC_API_BASE: http://localhost:8000/api/v1
+          NEXT_PUBLIC_KEYCLOAK_ISSUER: http://localhost:8080/realms/cyberlab
+          NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: web
+          NEXT_PUBLIC_WEB_ORIGIN: http://localhost:3000
+          KEYCLOAK_INTERNAL_ISSUER: http://localhost:8080/realms/cyberlab
         run: pnpm build
