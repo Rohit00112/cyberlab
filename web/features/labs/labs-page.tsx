@@ -5,9 +5,11 @@ import { Empty, Load } from "@/components/ui/states";
 import { LabView } from "@/features/labs/lab-view";
 import { isActive, useLabs, type Lab } from "@/features/labs/use-labs";
 import { VpnAccess } from "@/features/labs/vpn";
+import type { Schema } from "@/lib/api/client";
+import { useApi } from "@/lib/api/hooks";
 import { moment } from "@/lib/format";
 
-function LabList({ labs }: { labs: Lab[] }) {
+function LabList({ labs, solved }: { labs: Lab[]; solved?: Record<string, Schema["ChallengeSubmissionStatus"]> }) {
   return (
     <ul className="panel divide-y divide-line">
       {labs.map((lab) => (
@@ -17,7 +19,7 @@ function LabList({ labs }: { labs: Lab[] }) {
             <p className="mt-1 text-sm text-muted">Started {moment(lab.created_at)}</p>
             {lab.network_name ? <p className="font-mono text-sm break-all text-muted">{lab.network_name}</p> : null}
           </div>
-          <LabView lab={lab} extra={<LinkButton size="sm" variant="quiet" href={`/challenges/${lab.challenge_id}`}>Open the challenge</LinkButton>} />
+          <LabView lab={lab} closed={Boolean(solved?.[lab.challenge_id]?.solved)} extra={<LinkButton size="sm" variant="quiet" href={`/challenges/${lab.challenge_id}`}>Open the challenge</LinkButton>} />
         </li>
       ))}
     </ul>
@@ -26,6 +28,7 @@ function LabList({ labs }: { labs: Lab[] }) {
 
 export function LabsPage() {
   const labs = useLabs();
+  const progress = useApi("/api/v1/submissions/status");
   return (
     <>
       <PageHeader title="Labs">Each lab is a machine that only you use. It stops by itself when its time is over.</PageHeader>
@@ -40,8 +43,8 @@ export function LabsPage() {
               const [active, past] = [all.filter(isActive), all.filter((lab) => !isActive(lab))];
               return (
                 <>
-                  {active.length > 0 ? <Section title="Active"><LabList labs={active} /></Section> : null}
-                  {past.length > 0 ? <Section title="Earlier"><LabList labs={past} /></Section> : null}
+                  {active.length > 0 ? <Section title="Active"><LabList labs={active} solved={progress.data} /></Section> : null}
+                  {past.length > 0 ? <Section title="Earlier"><LabList labs={past} solved={progress.data} /></Section> : null}
                 </>
               );
             }}

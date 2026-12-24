@@ -1,3 +1,4 @@
+use crate::auth::{Can, to};
 use crate::error::Answer;
 use crate::extract::Json;
 use crate::state::App;
@@ -61,8 +62,8 @@ struct LabHealth {
     labs: LabCounts,
 }
 
-#[utoipa::path(get, path = "/health/lab", tag = "system", security(()), responses((status = 200, body = LabHealth)))]
-async fn lab_health(State(app): State<App>) -> Answer<Json<LabHealth>> {
+#[utoipa::path(get, path = "/health/lab", tag = "system", responses((status = 200, body = LabHealth), (status = 401), (status = 403)))]
+async fn lab_health(_: Can<to::LabAdmin>, State(app): State<App>) -> Answer<Json<LabHealth>> {
     let counts = labs::counts(&app.db).await?;
     let count = |status: &str| counts.iter().find(|(name, _)| name == status).map_or(0, |(_, count)| *count);
     let reachable = app.labs.ping().await;

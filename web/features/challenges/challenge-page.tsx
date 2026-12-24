@@ -41,7 +41,7 @@ function HintList({ hints }: { hints: string[] }) {
   );
 }
 
-function Hints({ challenge }: { challenge: Challenge }) {
+function Hints({ challenge, solved }: { challenge: Challenge; solved: boolean }) {
   const { hints, hints_count: total, hints_revealed: open, hint_penalty: cost } = challenge;
   const { busy, run } = useAction();
   const [asking, setAsking] = useState(false);
@@ -60,7 +60,7 @@ function Hints({ challenge }: { challenge: Challenge }) {
       {open > 0 ? (
         <HintList hints={hints.slice(0, open)} />
       ) : null}
-      {open < total ? (
+      {!solved && open < total ? (
         <Button className="mt-3" busy={busy} onClick={() => (cost > 0 ? setAsking(true) : void reveal())}>{open === 0 ? "Show a hint" : "Show the next hint"}</Button>
       ) : null}
       <Confirm open={asking} onOpenChange={setAsking} title="Show this hint?" action={`Show it for ${count(cost, "point")}`} busy={busy} onConfirm={() => void reveal()}>
@@ -70,7 +70,19 @@ function Hints({ challenge }: { challenge: Challenge }) {
   );
 }
 
-function FlagForm({ challenge, lab, solved }: { challenge: Challenge; lab?: Lab; solved: boolean }) {
+function FlagForm({
+  challenge,
+  lab,
+  solved,
+  earnedPoints,
+  onSolved,
+}: {
+  challenge: Challenge;
+  lab?: Lab;
+  solved: boolean;
+  earnedPoints: number;
+  onSolved: (points: number) => void;
+}) {
   const [flag, setFlag] = useState("");
   const [result, setResult] = useState<Schema["FlagSubmitResult"] | null>(null);
   const { busy, error, run } = useAction();
@@ -87,37 +99,49 @@ function FlagForm({ challenge, lab, solved }: { challenge: Challenge; lab?: Lab;
     setResult(answer);
     if (answer.correct) {
       setFlag("");
-      // Points, badges, skills and path steps can all change after a solve.
+      onSolved(answer.points);
+      // Points, badges, skills, labs and path steps can all change after a solve.
       void mutate(() => true);
     }
   };
+  if (solved) {
+    return (
+      <section className="panel p-5" aria-labelledby="flag-title">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 id="flag-title">Challenge solved</h2>
+          <Tag tone="good" icon={<Check aria-hidden />}>Solved</Tag>
+        </div>
+        <p role="status" className="flex items-start gap-2 rounded-md bg-good-soft px-3 py-2 font-bold text-good">
+          <Check aria-hidden className="mt-0.5 size-5 shrink-0" />
+          {earnedPoints > 0
+            ? `Challenge solved. You earned ${count(earnedPoints, "point")}. This challenge and its lab are closed.`
+            : "Challenge solved. This challenge and its lab are closed."}
+        </p>
+      </section>
+    );
+  }
   const correct = result?.correct;
   return (
     <section className="panel p-5" aria-labelledby="flag-title">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 id="flag-title">Submit the flag</h2>
-        {solved ? <Tag tone="good" icon={<Check aria-hidden />}>Solved</Tag> : null}
       </div>
       <form onSubmit={submit} className="grid gap-3">
         <Field label="Flag" hint={challenge.flag_format ? <>Format: <code className="font-mono">{challenge.flag_format}</code></> : undefined} error={error ?? (result && !correct ? result.message : null)}>
           <Input value={flag} onChange={(event) => setFlag(event.target.value)} className="font-mono" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={500} required />
         </Field>
         <Button type="submit" variant="primary" busy={busy}>Submit flag</Button>
-        <div role="status">
-          {correct ? (
-            <p className="flex items-start gap-2 rounded-md bg-good-soft px-3 py-2 font-bold text-good">
-              <Check aria-hidden className="mt-0.5 size-5 shrink-0" />
-              {result.already_solved ? "Correct. You have the points for this challenge already." : `Correct. You earned ${count(result.points, "point")}.`}
-            </p>
-          ) : null}
-        </div>
-        {lab ? <p className="text-sm text-muted">The flag is checked against your running lab.</p> : null}
+        {lab ? (
+          <p className="text-sm text-muted">The flag is checked against your running lab.</p>
+        ) : !["", "none", "static"].includes(challenge.environment_type) ? (
+          <p className="text-sm text-muted">Start your lab before submitting its session flag.</p>
+        ) : null}
       </form>
     </section>
   );
 }
 
-function LabSection({ challenge, labs }: { challenge: Challenge; labs: ReturnType<typeof useLabs> }) {
+function LabSection({ challenge, labs, solved }: { challenge: Challenge; labs: ReturnType<typeof useLabs>; solved: boolean }) {
   const { busy, launch } = useLabActions();
   return (
     <section className="panel p-5" aria-labelledby="lab-title">
@@ -126,6 +150,9 @@ function LabSection({ challenge, labs }: { challenge: Challenge; labs: ReturnTyp
         {(all) => {
           const mine = all.filter((lab) => lab.challenge_id === challenge.id);
           const lab = mine.find(isActive) ?? mine[0];
+          if (solved) {
+            return lab ? <LabView lab={lab} closed /> : <p className="text-sm text-muted">Challenge solved. This lab is closed.</p>;
+          }
           return (
             <div className="grid gap-4">
               {lab ? <LabView lab={lab} /> : <p className="text-sm text-muted">Your own machine for this challenge. It stops by itself when its time is over.</p>}
@@ -143,7 +170,10 @@ function Body({ challenge }: { challenge: Challenge }) {
   const hasLab = challenge.environment_type === "docker" && can("lab.launch");
   const labs = useLabs(hasLab);
   const progress = useApi("/api/v1/submissions/status");
+  const [justSolved, setJustSolved] = useState<number | null>(null);
   const status = progress.data?.[challenge.id];
+  const solved = Boolean(status?.solved) || justSolved !== null;
+  const earnedPoints = justSolved ?? status?.points ?? 0;
   const running = labs.data?.find((lab) => lab.challenge_id === challenge.id && lab.status === "running");
   return (
     <>
@@ -155,7 +185,7 @@ function Body({ challenge }: { challenge: Challenge }) {
             <Section title="Instructions">
               <div className="max-w-prose break-words whitespace-pre-wrap">{challenge.instructions || "This challenge has no more instructions."}</div>
             </Section>
-            {can("submission.create") ? <Hints challenge={challenge} /> : null}
+            {can("submission.create") ? <Hints challenge={challenge} solved={solved} /> : null}
             {challenge.prerequisites.length > 0 ? (
               <Section title="Know this first">
                 <ul className="list-disc pl-5">{challenge.prerequisites.map((item) => <li key={item}>{item}</li>)}</ul>
@@ -163,8 +193,8 @@ function Body({ challenge }: { challenge: Challenge }) {
             ) : null}
         </div>
         <aside aria-label="Flag, lab and facts" className="grid content-start gap-5">
-          {can("submission.create") ? <FlagForm challenge={challenge} lab={running} solved={status?.solved ?? false} /> : null}
-          {hasLab ? <LabSection challenge={challenge} labs={labs} /> : null}
+          {can("submission.create") ? <FlagForm challenge={challenge} lab={running} solved={solved} earnedPoints={earnedPoints} onSolved={setJustSolved} /> : null}
+          {hasLab ? <LabSection challenge={challenge} labs={labs} solved={solved} /> : null}
           <div className="px-1">
             <Details
               items={[

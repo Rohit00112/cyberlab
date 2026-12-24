@@ -93,9 +93,10 @@ The administrator must choose a new password at the first sign-in.
 ### Keycloak
 
 - Keycloak runs in `start` mode behind Caddy with a strict public host name.
-- Keycloak reads the realm file only when the realm does not exist yet. On an installation from before 2026-12-24, set these by hand in the administration page: **Realm settings, Login, Require SSL: External requests** and **Security defenses, Brute force detection: on**.
+- Keycloak reads the realm file only when the realm does not exist yet. On an installation from before 2026-12-24, set these by hand in the administration page: **Realm settings, Login, Require SSL: External requests**, **User registration: off**, and **Security defenses, Brute force detection: on**.
+- Both the `web` and `api` clients carry the `api-audience` mapper (`included.client.audience: api`, access token claim on) so minted access tokens include `"aud": "api"`. On installations upgraded from before 2026-12-24, add this Audience mapper to both clients in Keycloak Admin so the API accepts tokens.
 - The sign-in pages use the theme in `deploy/keycloak/themes/cyberlab`. Keycloak keeps themes in memory, so restart it after a change.
-- Version 26.1 is pinned. A newer version changes the Keycloak database for good. See O12 in [open decisions](open-decisions.md).
+- Version 26.8.4 is pinned. Upgrading an existing Keycloak 26.1 database changes it for good, so back it up first (O12 in [open decisions](open-decisions.md)).
 
 ## Upgrade
 
@@ -145,7 +146,7 @@ To go back to the Python version, check out its commit and start it with its own
 | Logs | `docker compose logs -f api worker`. One JSON line for each request with ID, method, route, status and time. The same ID is in the `x-request-id` header of the answer. Tokens and flags are never logged |
 | Alive | `GET /api/v1/health` |
 | Ready | `GET /api/v1/health/db` checks the database |
-| Labs | `GET /api/v1/health/lab` checks the provider |
+| Labs | `GET /api/v1/health/lab` checks the provider (requires `lab.admin`) |
 | Metrics | `GET /metrics` on the API, inside the Docker network only: requests, times, active requests, labs by state, failed starts |
 | Sensitive actions | Table `audit_logs`, shown under **Audit log** in the administration |
 

@@ -16,7 +16,7 @@ docker compose logs --since 15m api worker docker-gate
 | --- | --- |
 | Does the API answer? | `/api/v1/health` |
 | Does it reach the database? | `/api/v1/health/db` |
-| Can labs start? | `/api/v1/health/lab`; the log of `docker-gate` |
+| Can labs start? | `/api/v1/health/lab` (requires `lab.admin`); the log of `docker-gate` |
 | What happened to one request? | Every answer has the header `x-request-id`. Search the ID in the API log |
 | Who did it? | **Audit log** in the administration |
 
@@ -36,13 +36,14 @@ docker compose logs --since 15m api worker docker-gate
 | Labs do not end, competitions do not start | The worker is not running | `docker compose up -d worker`. It catches up by itself |
 | 409 when starting a lab | The limit of active labs is reached | Stop one, or change `LAB_MAX_INSTANCES_PER_USER` |
 | Live changes do not arrive | A proxy in front holds back streams | Switch off buffering for `text/event-stream`. The notification stream sends a comment line every 30 seconds, so idle limits above one minute are fine |
-| The disk fills up | Stopped labs keep their machine until they are terminated (O9 in [open decisions](open-decisions.md)) | Terminate old labs under **Labs** in the administration |
+| The disk fills up | Stopped, expired and failed labs are removed automatically after `LAB_GC_AFTER_HOURS` (default `24`; `0` disables). Lower it or terminate old labs under **Labs** in the administration |
 
 ## Labs
 
 | Task | How |
 | --- | --- |
 | See all labs, end one | **Labs** in the administration, or `POST /api/v1/labs/{id}/terminate` |
+| Web terminal | Students click **Open terminal** on a running Docker lab (`POST /api/v1/labs/{id}/terminal/ticket` + `GET /api/v1/labs/{id}/terminal` WebSocket through `docker-gate`; audited as `lab.terminal.open`) |
 | Read the output of a lab | **Logs** on the lab, or `GET /api/v1/labs/{id}/logs?tail=50` |
 | Change limits | `LAB_*` in `.env`, then `docker compose up -d api worker` |
 | Change the provider | `LAB_PROVIDER`: `docker` or `proxmox`. `fake` is refused in production. `libvirt` needs the program `virsh`, which the images do not contain |

@@ -174,7 +174,23 @@ pub fn ensure_challenges_editable(status: &str) -> Result<()> {
     }
 }
 
-pub fn ensure_registration_open(status: &str) -> Result<()> {
+pub fn ensure_registration_open(
+    status: &str,
+    registration_ends_at: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> Result<()> {
+    match status {
+        "registration" | "scheduled" => {}
+        _ => return Err(Error::conflict(format!("Registration is not open (status '{status}')."))),
+    }
+    if registration_ends_at.is_some_and(|ends| now > ends) {
+        return Err(Error::conflict("Registration has closed."));
+    }
+    Ok(())
+}
+
+/// Teams may be created or joined while registration is open or the competition is scheduled.
+pub fn ensure_team_phase_open(status: &str) -> Result<()> {
     match status {
         "registration" | "scheduled" => Ok(()),
         _ => Err(Error::conflict(format!("Registration is not open (status '{status}')."))),
@@ -291,7 +307,11 @@ mod tests {
         assert!(ensure_challenges_editable("scheduled").is_err());
         assert!(ensure_fields_editable("scheduled").is_ok());
         assert!(ensure_fields_editable("live").is_err());
-        assert!(ensure_registration_open("draft").is_err());
+        assert!(ensure_registration_open("draft", None, at(0)).is_err());
+        assert!(ensure_registration_open("registration", Some(at(10)), at(10)).is_ok());
+        assert!(ensure_registration_open("registration", Some(at(10)), at(11)).is_err());
+        assert!(ensure_team_phase_open("scheduled").is_ok());
+        assert!(ensure_team_phase_open("live").is_err());
         assert!(!shows_rules("registration") && shows_rules("live"));
     }
 

@@ -39,6 +39,8 @@ pub struct ChallengeOut {
     pub hint_penalty: i32,
     pub flag_format: Option<String>,
     pub environment_type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub template_version_id: Option<Uuid>,
     #[schema(value_type = Option<Object>)]
     pub lab_config: Option<Map<String, Value>>,
     pub author: Option<AuthorOut>,
@@ -72,6 +74,7 @@ impl FromRow for ChallengeOut {
             hint_penalty: row.try_get("hint_penalty")?,
             flag_format: row.try_get("flag_format")?,
             environment_type: row.try_get("environment_type")?,
+            template_version_id: row.try_get("template_version_id")?,
             lab_config: row.try_get::<_, Js<Option<Map<String, Value>>>>("lab_config")?.0,
             author: match author_id {
                 Some(id) => Some(AuthorOut { id, display_name: row.try_get("author_name")? }),
@@ -101,8 +104,8 @@ impl ChallengeOut {
 const SELECT: &str = "
     SELECT c.id, c.slug, c.title, c.description, c.instructions, c.category, c.difficulty, c.points,
            c.estimated_minutes, c.skills, c.prerequisites, c.hints, c.hint_penalty, c.flag_format,
-           c.environment_type, c.lab_config, c.author_id, u.display_name AS author_name, c.status, c.version,
-           c.created_at, c.updated_at,
+           c.environment_type, c.template_version_id, c.lab_config, c.author_id, u.display_name AS author_name,
+           c.status, c.version, c.created_at, c.updated_at,
            (SELECT count(*) FROM hint_reveals h WHERE h.challenge_id = c.id AND h.user_id = $1) AS revealed
     FROM challenges c LEFT JOIN users u ON u.id = c.author_id";
 
@@ -179,12 +182,23 @@ pub(crate) async fn link_skills(tx: &impl Sql, challenge_id: Uuid, names: &[Stri
     Ok(())
 }
 
+async fn ensure_template_version(tx: &impl Sql, id: Option<Uuid>) -> Result<()> {
+    let Some(id) = id else { return Ok(()) };
+    let exists: bool =
+        tx.scalar("SELECT EXISTS (SELECT 1 FROM machine_template_versions WHERE id = $1)", &[&id]).await?;
+    if !exists {
+        return Err(Error::not_found("Machine template version not found"));
+    }
+    Ok(())
+}
+
 pub async fn create(db: &Db, actor: &Actor, data: ChallengeCreate) -> Result<ChallengeOut> {
     if data.status != "draft" {
         return Err(Error::bad_request("Create challenges as drafts; use publish"));
     }
     let mut client = db.get().await?;
     let tx = client.transaction().await?;
+    ensure_template_version(&tx, data.template_version_id).await?;
     let base: String = text::slugify(&data.title, "challenge").chars().take(120).collect();
     let flag_hash = data.flag.as_deref().filter(|flag| !flag.is_empty()).map(flags::hash);
     let mut slug = base.trim_end_matches('-').to_owned();
@@ -193,9 +207,9 @@ pub async fn create(db: &Db, actor: &Actor, data: ChallengeCreate) -> Result<Cha
             .column(
                 "INSERT INTO challenges (id, slug, title, description, instructions, category, difficulty, points,
                      estimated_minutes, skills, prerequisites, hints, hint_penalty, flag_hash, flag_format,
-                     environment_type, lab_config, author_id, status, version)
+                     environment_type, template_version_id, lab_config, author_id, status, version)
                  VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-                     $17, 'draft', 1)
+                     $17, $18, 'draft', 1)
                  ON CONFLICT (slug) DO NOTHING RETURNING id",
                 &[
                     &slug,
@@ -213,6 +227,7 @@ pub async fn create(db: &Db, actor: &Actor, data: ChallengeCreate) -> Result<Cha
                     &flag_hash,
                     &data.flag_format,
                     &data.environment_type,
+                    &data.template_version_id,
                     &data.lab_config.as_ref().map(Json),
                     &actor.id,
                 ],
@@ -252,6 +267,9 @@ pub async fn update(db: &Db, actor: &Actor, id: Uuid, data: ChallengeUpdate) -> 
     if status == "published" && flag == Some(None) {
         return Err(Error::bad_request("Published challenges require a flag"));
     }
+    if let Some(Some(version_id)) = data.template_version_id {
+        ensure_template_version(&tx, Some(version_id)).await?;
+    }
     let mut changes = Changes::default();
     changes
         .set("title", data.title)
@@ -268,6 +286,7 @@ pub async fn update(db: &Db, actor: &Actor, id: Uuid, data: ChallengeUpdate) -> 
         .set("flag_hash", flag.map(|flag| flag.as_deref().map(flags::hash)))
         .set("flag_format", data.flag_format)
         .set("environment_type", data.environment_type)
+        .set("template_version_id", data.template_version_id)
         .set("lab_config", data.lab_config.map(|config| config.map(Json)))
         .set("status", data.status);
     // The version counts real changes only.

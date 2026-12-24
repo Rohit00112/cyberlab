@@ -20,6 +20,11 @@ pub const CATEGORIES: [&str; 10] = [
 pub const DIFFICULTIES: [&str; 3] = ["beginner", "intermediate", "advanced"];
 pub const STATUSES: [&str; 3] = ["draft", "published", "archived"];
 
+/// Whether challenges with this `environment_type` launch a disposable lab machine.
+pub fn has_lab(environment_type: &str) -> bool {
+    !matches!(environment_type.trim(), "" | "none" | "static")
+}
+
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct ChallengeCreate {
     #[schema(min_length = 1, max_length = 200)]
@@ -50,6 +55,8 @@ pub struct ChallengeCreate {
     #[serde(default = "no_environment")]
     #[schema(max_length = 32)]
     pub environment_type: String,
+    #[serde(default)]
+    pub template_version_id: Option<Uuid>,
     #[schema(value_type = Option<Object>)]
     pub lab_config: Option<Map<String, Value>>,
     #[serde(default = "draft")]
@@ -82,6 +89,8 @@ pub struct ChallengeUpdate {
     pub flag_format: Option<Option<String>>,
     #[schema(max_length = 32)]
     pub environment_type: Option<String>,
+    #[serde(default, deserialize_with = "nullable")]
+    pub template_version_id: Option<Option<Uuid>>,
     #[serde(default, deserialize_with = "nullable")]
     #[schema(value_type = Option<Object>)]
     pub lab_config: Option<Option<Map<String, Value>>>,
@@ -172,5 +181,19 @@ impl Validate for ChallengeUpdate {
 impl Validate for FlagSubmit {
     fn validate(&self, v: &mut Violations) {
         v.length("flag", &self.flag, 1..=500);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_lab_environments_launch_machines() {
+        assert!(has_lab("docker"));
+        assert!(has_lab("vm"));
+        assert!(!has_lab(""));
+        assert!(!has_lab("none"));
+        assert!(!has_lab("static"));
     }
 }

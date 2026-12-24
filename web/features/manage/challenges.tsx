@@ -118,16 +118,94 @@ function HintFields({ initial }: { initial: string[] }) {
   );
 }
 
+function TemplatePicker({
+  templates,
+  templateId,
+  onTemplateChange,
+  versionId,
+  onVersionChange,
+  initialVersionId,
+}: {
+  templates: Schema["MachineTemplateOut"][];
+  templateId: string;
+  onTemplateChange: (id: string) => void;
+  versionId: string;
+  onVersionChange: (id: string) => void;
+  initialVersionId: string;
+}) {
+  const versions = useApi(
+    templateId ? "/api/v1/admin/templates/{identifier}/versions" : null,
+    { path: { identifier: templateId } },
+  );
+  const items = versions.data ?? [];
+  const activeVersion = templateId
+    ? items.some((v) => v.id === versionId)
+      ? versionId
+      : (items[0]?.id ?? "")
+    : versionId;
+  return (
+    <>
+      <Field label="Machine template" optional hint="A selected template version overrides the custom image below." className="sm:col-span-2">
+        <Select
+          value={templateId}
+          onChange={(event) => {
+            const next = event.target.value;
+            onTemplateChange(next);
+            if (!next) onVersionChange("");
+          }}
+        >
+          <option value="">{initialVersionId && versionId === initialVersionId ? `Keep current (${initialVersionId.slice(0, 8)})` : "None (custom image)"}</option>
+          {templates.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.title} ({t.slug})
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {templateId ? (
+        <Field label="Version" className="sm:col-span-1">
+          <Select value={activeVersion} onChange={(event) => onVersionChange(event.target.value)}>
+            {items.length === 0 ? <option value="">No saved versions</option> : null}
+            {items.map((v) => (
+              <option key={v.id} value={v.id}>
+                v{v.version} ({v.status})
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : initialVersionId && versionId === initialVersionId ? (
+        <div className="flex items-end pb-1">
+          <Button size="sm" variant="quiet" onClick={() => onVersionChange("")}>
+            Clear template
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function ChallengeForm({ challenge, onSaved }: { challenge?: Challenge; onSaved: (saved: Challenge) => void }) {
   const { busy, error, run } = useAction();
   const [environment, setEnvironment] = useState(challenge?.environment_type ?? "none");
+  const initialVersionId = challenge?.template_version_id ?? "";
+  const [templateId, setTemplateId] = useState("");
+  const [versionId, setVersionId] = useState(initialVersionId);
+  const templates = useApi(environment === "docker" ? "/api/v1/admin/templates" : null, { query: { limit: 200 } });
+  const selectedVersions = useApi(
+    environment === "docker" && templateId ? "/api/v1/admin/templates/{identifier}/versions" : null,
+    { path: { identifier: templateId } },
+  );
+  const effectiveVersionId = templateId
+    ? selectedVersions.data?.some((v) => v.id === versionId)
+      ? versionId
+      : (selectedVersions.data?.[0]?.id ?? "")
+    : versionId;
   const lab = (challenge?.lab_config ?? {}) as Record<string, unknown>;
   const category = challenge?.category ?? CATEGORIES[0].name;
   return (
     <form className="grid max-w-3xl gap-10" onSubmit={async (event) => {
       const form = formOf(event);
       const hints = new FormData(form.element).getAll("hint").map((hint) => String(hint).trim()).filter(Boolean);
-      // Settings that this form does not show, such as the machine template, are kept.
       const config: Record<string, unknown> = { ...lab };
       for (const [name, value] of [["image", form.maybe("image")], ["expiry_minutes", form.number("expiry_minutes")], ["max_instances", form.number("max_instances")]] as const) {
         if (value === null) delete config[name];
@@ -140,7 +218,9 @@ function ChallengeForm({ challenge, onSaved }: { challenge?: Challenge; onSaved:
         points: form.number("points") ?? 0, estimated_minutes: form.number("estimated_minutes"),
         skills: form.list("skills"), prerequisites: form.text("prerequisites").split("\n").map((line) => line.trim()).filter(Boolean),
         hints, hint_penalty: form.number("hint_penalty") ?? 0, flag_format: form.maybe("flag_format"),
-        environment_type: environment, lab_config: environment === "docker" && Object.keys(config).length > 0 ? config : null,
+        environment_type: environment,
+        template_version_id: environment === "docker" ? (effectiveVersionId || null) : null,
+        lab_config: environment === "docker" && Object.keys(config).length > 0 ? config : null,
         ...(flag ? { flag } : {}),
       };
       const saved = await run(
@@ -184,6 +264,14 @@ function ChallengeForm({ challenge, onSaved }: { challenge?: Challenge; onSaved:
           </Field>
           {environment === "docker" ? (
             <>
+              <TemplatePicker
+                templates={templates.data ?? []}
+                templateId={templateId}
+                onTemplateChange={setTemplateId}
+                versionId={versionId}
+                onVersionChange={setVersionId}
+                initialVersionId={initialVersionId}
+              />
               <Field label="Image" optional hint="Empty: the default image of the server." className="sm:col-span-3"><Input name="image" className="font-mono" defaultValue={String(lab.image ?? "")} /></Field>
               <Field label="Runs for (minutes)" optional hint="The server keeps it between its default and its maximum."><Input type="number" name="expiry_minutes" min={1} defaultValue={String(lab.expiry_minutes ?? "")} /></Field>
               <Field label="Labs per person" optional hint="Running at the same time."><Input type="number" name="max_instances" min={1} defaultValue={String(lab.max_instances ?? "")} /></Field>

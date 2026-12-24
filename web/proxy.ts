@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const api = new URL(process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/api/v1").origin;
+const wsApi = api.replace(/^http/, "ws");
 const secure = (process.env.NEXT_PUBLIC_WEB_ORIGIN ?? "").startsWith("https:");
 
 /** Sets the content security policy. Only scripts that carry the nonce of this answer may run. */
@@ -15,7 +16,7 @@ export function proxy(request: NextRequest) {
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    `connect-src 'self' ${api}${development ? " ws:" : ""}`,
+    `connect-src 'self' ${api} ${wsApi}${development ? " ws:" : ""}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

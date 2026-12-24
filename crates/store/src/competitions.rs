@@ -141,10 +141,13 @@ fn not_found() -> Error {
     Error::not_found("Competition not found")
 }
 
-pub async fn list(db: &Db, status: Option<&str>) -> Result<Vec<CompetitionSummary>> {
+pub async fn list(db: &Db, status: Option<&str>, include_drafts: bool) -> Result<Vec<CompetitionSummary>> {
     let status = status.filter(|s| !s.is_empty());
-    let sql = format!("{SUMMARY} WHERE $1::text IS NULL OR c.status = $1 ORDER BY c.created_at DESC, c.id");
-    Ok(db.get().await?.rows(&sql, &[&status]).await?)
+    let sql = format!(
+        "{SUMMARY} WHERE ($1::text IS NULL OR c.status = $1) AND ($2::bool OR c.status <> 'draft')
+         ORDER BY c.created_at DESC, c.id"
+    );
+    Ok(db.get().await?.rows(&sql, &[&status, &include_drafts]).await?)
 }
 
 async fn summary(client: &impl Sql, id: Uuid) -> Result<CompetitionSummary> {
@@ -236,8 +239,13 @@ async fn view(client: &impl Sql, id: Uuid, reader: Option<Uuid>, with_rules: boo
     })
 }
 
-pub async fn get(db: &Db, id: Uuid, reader: Option<Uuid>) -> Result<CompetitionOut> {
-    view(&db.get().await?, id, reader, true).await
+pub async fn get(db: &Db, id: Uuid, reader: Option<Uuid>, include_drafts: bool) -> Result<CompetitionOut> {
+    let client = db.get().await?;
+    let competition = view(&client, id, reader, true).await?;
+    if !include_drafts && competition.summary.status == "draft" {
+        return Err(not_found());
+    }
+    Ok(competition)
 }
 
 /// Locks the competition for the rest of the transaction.
@@ -416,7 +424,7 @@ pub async fn register(db: &Db, actor: &Actor, id: Uuid) -> Result<CompetitionOut
     let mut client = db.get().await?;
     let tx = client.transaction().await?;
     let competition = lock(&tx, id).await?;
-    rules::ensure_registration_open(&competition.status)?;
+    rules::ensure_registration_open(&competition.status, competition.registration_ends_at, Utc::now())?;
     tx.run(
         "INSERT INTO competition_participants (id, competition_id, user_id) VALUES (gen_random_uuid(), $1, $2)",
         &[&id, &actor.id],
@@ -477,7 +485,7 @@ async fn ensure_free(tx: &impl Sql, actor: &Actor, id: Uuid, purpose: &str) -> R
 }
 
 fn ensure_teams_open(competition: &CompetitionSummary) -> Result<()> {
-    rules::ensure_registration_open(&competition.status)?;
+    rules::ensure_team_phase_open(&competition.status)?;
     if competition.allow_teams { Ok(()) } else { Err(Error::conflict("Teams are not enabled for this competition.")) }
 }
 
@@ -560,7 +568,12 @@ async fn scored(
     param: &(dyn ToSql + Sync),
 ) -> Result<HashMap<Uuid, Vec<(Solve, String)>>> {
     let sql = format!(
-        "SELECT k.id, s.user_id, u.display_name, t.id, t.name, s.earned_points::bigint, s.created_at, c.slug
+        "SELECT k.id, s.user_id, u.display_name, t.id, t.name,
+                CASE WHEN k.scoring_mode = 'override' AND l.points IS NOT NULL
+                     THEN l.points::bigint
+                     ELSE s.earned_points::bigint
+                END,
+                s.created_at, c.slug
          {SCORED}
          JOIN challenges c ON c.id = s.challenge_id JOIN users u ON u.id = s.user_id
          LEFT JOIN teams t ON t.id = p.team_id WHERE {filter} ORDER BY s.created_at"
@@ -588,9 +601,12 @@ fn standings(solves: &[(Solve, String)]) -> Vec<CompetitionLeaderboardEntry> {
     rules::standings(&solves.iter().map(|(solve, _)| solve.clone()).collect::<Vec<_>>())
 }
 
-pub async fn leaderboard(db: &Db, id: Uuid, limit: usize) -> Result<CompetitionLeaderboardOut> {
+pub async fn leaderboard(db: &Db, id: Uuid, limit: usize, include_drafts: bool) -> Result<CompetitionLeaderboardOut> {
     let client = db.get().await?;
-    summary(&client, id).await?;
+    let competition = summary(&client, id).await?;
+    if !include_drafts && competition.status == "draft" {
+        return Err(not_found());
+    }
     let solves = scored(&client, "k.id = $1", &id).await?.remove(&id).unwrap_or_default();
     let mut items = standings(&solves);
     items.truncate(limit);

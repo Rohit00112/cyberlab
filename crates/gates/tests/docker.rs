@@ -40,12 +40,33 @@ async fn a_lab_lives_and_ends_through_the_gate() {
     let flag = tokio::process::Command::new("docker").args(["exec", id, "cat", "/flag.txt"]).output().await.unwrap();
     assert_eq!(String::from_utf8_lossy(&flag.stdout).trim(), machine.flag);
     assert!(!docker.logs(id, 10).await.starts_with("[logs unavailable"));
+
+    // Interactive terminal exec + resize + raw PTY stream through the gate.
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut session = docker.open_terminal(id).await.unwrap();
+    docker.resize_terminal(&session.exec_id, 80, 24).await.unwrap();
+    session.stream.write_all(b"cat /flag.txt\n").await.unwrap();
+    let mut out = String::from_utf8_lossy(&session.initial).into_owned();
+    let mut buf = [0u8; 1024];
+    let found = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        while !out.contains(machine.flag) {
+            let n = session.stream.read(&mut buf).await.unwrap();
+            assert!(n > 0, "terminal stream ended before flag arrived: {out:?}");
+            out.push_str(&String::from_utf8_lossy(&buf[..n]));
+        }
+    })
+    .await;
+    assert!(found.is_ok(), "flag not found in terminal output: {out:?}");
+    let _ = session.stream.write_all(b"exit\n").await;
+    drop(session);
+
     docker.stop(id).await.unwrap();
     assert_eq!(docker.status(id).await["running"], false);
     docker.remove(id).await.unwrap();
     // Both report success for a machine that is already gone.
     docker.stop(id).await.unwrap();
     docker.remove(id).await.unwrap();
-    tokio::process::Command::new("docker").args(["network", "rm", &network]).output().await.unwrap();
+    docker.remove_network(&network).await.unwrap();
+    docker.remove_network(&network).await.unwrap();
     std::fs::remove_file(control).unwrap();
 }

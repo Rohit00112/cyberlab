@@ -154,7 +154,7 @@ pub async fn config(db: &impl Sql, challenge_id: Uuid, limits: &Limits<'_>) -> R
         )
         .await?;
     let (kind, config, image) = row.ok_or_else(|| Error::not_found("Challenge not found"))?;
-    if kind.as_deref().is_none_or(|kind| kind.is_empty() || kind == "none") {
+    if !kind.as_deref().is_some_and(cyberlab_domain::challenges::has_lab) {
         return Err(Error::bad_request("This challenge does not provide a lab environment."));
     }
     Ok(LabConfig::resolve(&config.0, image.as_deref(), limits))
@@ -184,6 +184,20 @@ pub struct LaunchRequest<'a> {
     pub idempotency_key: Option<&'a str>,
 }
 
+async fn is_solved(tx: &impl Sql, user_id: Uuid, challenge_id: Uuid) -> Result<bool> {
+    Ok(tx
+        .scalar(
+            "SELECT EXISTS (SELECT 1 FROM submissions WHERE user_id = $1 AND challenge_id = $2 AND is_correct)",
+            &[&user_id, &challenge_id],
+        )
+        .await?)
+}
+
+pub async fn active_for_challenge(db: &Db, user_id: Uuid, challenge_id: Uuid) -> Result<Vec<Lab>> {
+    let sql = format!("{LAB} WHERE user_id = $1 AND challenge_id = $2 AND status = ANY($3)");
+    Ok(db.get().await?.rows(&sql, &[&user_id, &challenge_id, &&ACTIVE[..]]).await?)
+}
+
 pub async fn launch(db: &Db, actor: &Actor, request: &LaunchRequest<'_>) -> Result<Launch> {
     let mut client = db.get().await?;
     let tx = client.transaction().await?;
@@ -196,6 +210,9 @@ pub async fn launch(db: &Db, actor: &Actor, request: &LaunchRequest<'_>) -> Resu
     // Launches of one person run one after another, so the limit cannot be passed by parallel requests.
     if tx.run("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", &[&actor.id]).await? == 0 {
         return Err(Error::forbidden("User not found"));
+    }
+    if is_solved(&tx, actor.id, request.challenge_id).await? {
+        return Err(Error::conflict("Challenge already solved — lab is closed"));
     }
     let active: Vec<(Uuid, Uuid)> = tx
         .rows(
@@ -500,6 +517,9 @@ pub async fn begin_reset(db: &Db, actor: &Actor, id: Uuid, limits: &Limits<'_>) 
         .await?;
     let lab = locked(&tx, id, actor).await?;
     let config = config(&tx, lab.challenge_id, limits).await?;
+    if is_solved(&tx, lab.user_id, lab.challenge_id).await? {
+        return Err(Error::conflict("Challenge already solved — lab is closed"));
+    }
     if lab.is("running") && lab.provider_ref.is_none() {
         return Err(Error::unavailable("Lab provider reference is missing"));
     }
@@ -636,4 +656,48 @@ pub async fn time_out(db: &Db, minutes: i64) -> Result<usize> {
     }
     tx.commit().await?;
     Ok(stuck.len())
+}
+
+/// Stopped, expired or failed labs whose machines are old enough to be deleted automatically.
+pub async fn reapable(db: &Db, hours: i64) -> Result<Vec<Lab>> {
+    let sql = format!(
+        "{LAB} WHERE status IN ('stopped', 'expired', 'failed')
+                AND updated_at < now() - make_interval(hours => $1::int)
+                AND COALESCE(provider_ref, container_id) IS NOT NULL"
+    );
+    Ok(db.get().await?.rows(&sql, &[&i32::try_from(hours)?]).await?)
+}
+
+/// Records the automatic removal of a stopped, expired or failed lab's machine.
+pub async fn reaped(db: &Db, lab: &Lab) -> Result<bool> {
+    let mut client = db.get().await?;
+    let tx = client.transaction().await?;
+    let changed = tx
+        .run(
+            "UPDATE lab_instances SET status = 'terminated', provider_ref = NULL, container_id = NULL, updated_at = now()
+             WHERE id = $1 AND status IN ('stopped', 'expired', 'failed')
+               AND COALESCE(provider_ref, container_id) = $2",
+            &[&lab.id, &lab.provider_ref],
+        )
+        .await?;
+    if changed == 1 {
+        audit::write(&tx, "lab.reap_auto", Some(lab.user_id), Some(&lab.id.to_string()), None, None).await?;
+    }
+    tx.commit().await?;
+    Ok(changed == 1)
+}
+
+/// Whether any lab still has a machine or active lease on `network`.
+pub async fn network_in_use(db: &Db, network: &str) -> Result<bool> {
+    Ok(db
+        .get()
+        .await?
+        .scalar(
+            "SELECT EXISTS (
+                 SELECT 1 FROM lab_instances
+                 WHERE network_name = $1 AND (status = ANY($2) OR COALESCE(provider_ref, container_id) IS NOT NULL)
+             )",
+            &[&network, &&ACTIVE[..]],
+        )
+        .await?)
 }

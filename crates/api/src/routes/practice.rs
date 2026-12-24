@@ -142,7 +142,7 @@ async fn publish_challenge(
 }
 
 /// Checks a flag. At most 10 tries in a minute for each person.
-#[utoipa::path(post, path = "/challenges/{challenge_id}/submissions", tag = "submissions", responses((status = 201, body = FlagSubmitResult), (status = 404), (status = 429)))]
+#[utoipa::path(post, path = "/challenges/{challenge_id}/submissions", tag = "submissions", responses((status = 201, body = FlagSubmitResult), (status = 404), (status = 409), (status = 429)))]
 async fn submit_flag(
     user: Can<to::SubmissionCreate>,
     State(app): State<App>,
@@ -150,7 +150,11 @@ async fn submit_flag(
     Json(data): Json<FlagSubmit>,
 ) -> Answer<(StatusCode, Json<FlagSubmitResult>)> {
     app.limiter.check(user.id, "submissions.submit", 10, 60).await?;
-    Ok((StatusCode::CREATED, Json(submissions::submit(&app.db, &user, challenge_id, &data).await?)))
+    let result = submissions::submit(&app.db, &user, challenge_id, &data).await?;
+    if result.correct {
+        app.labs.close_for_challenge(&user, challenge_id).await;
+    }
+    Ok((StatusCode::CREATED, Json(result)))
 }
 
 /// Reveals the next hint. Hints are numbered from 0 and opened in order.

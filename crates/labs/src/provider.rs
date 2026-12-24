@@ -54,6 +54,10 @@ pub trait Provider: Send + Sync {
     async fn ping(&self) -> bool;
     /// Makes sure that the network exists and is isolated.
     async fn ensure_network(&self, name: &str) -> Result<()>;
+    /// Deletes an unused isolated network. Already-gone networks are not an error.
+    async fn remove_network(&self, _name: &str) -> Result<()> {
+        Ok(())
+    }
     /// Creates and starts a machine that holds the flag.
     async fn create(&self, machine: &NewMachine<'_>) -> Result<Created>;
     async fn stop(&self, provider_ref: &str) -> Result<()>;

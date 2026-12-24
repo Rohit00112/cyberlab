@@ -38,9 +38,11 @@ The API and the worker share one library stack in two processes. Waiting for a h
 
 1. The API checks the permission, the limit of active labs and the challenge. In one transaction it writes the lab and its audit entry. With `?sync=false` it also writes a job and answers 202.
 2. The worker looks for waiting jobs every second and takes one with `FOR UPDATE SKIP LOCKED`, so two workers never take the same one. Without `?sync=false` the API does the next steps itself and answers 201.
-3. The provider creates an isolated network and a machine with limits, and writes a new flag into it. No transaction is open meanwhile.
+3. The provider creates an isolated network and a machine with resource limits, dropped capabilities (`ALL`, with a narrow allowlist), and `no-new-privileges`. For Docker, the flag is uploaded as a verified POSIX ustar archive before start, so each image runs its own `CMD`/`ENTRYPOINT`. No transaction is open meanwhile.
 4. The lab is saved as running with the hash of the flag. The website sees the change through `GET /labs/{id}/events`.
-5. When the time is over, the sweep of the worker stops the machine. It runs every minute.
+5. For Docker labs, students can open an interactive browser shell either as a docked resizable bottom terminal panel or on a standalone page at `/labs/{id}/terminal` (`POST /labs/{id}/terminal/ticket` issues a 30-second HMAC-signed ticket; `GET /labs/{id}/terminal` upgrades to a WebSocket relayed through `cyberlab-docker-gate`'s verified `/bin/sh` exec tunnel and audits `lab.terminal.open`).
+6. Submitting a correct flag immediately stops/expires the student's active lab for that challenge (`close_for_challenge`) and locks the challenge and lab launch/reset for that student (`409`). Other students can still launch labs and solve the challenge.
+7. When the time is over, the sweep of the worker stops the machine. After `LAB_GC_AFTER_HOURS` (default `24`), the sweep removes stopped, expired and failed machines and any unused Docker lab network. It runs every minute.
 
 If a program dies in step 3, the sweep marks the lab as failed after `LAB_PROVISIONING_TIMEOUT_MINUTES`, and the student can start again.
 
@@ -58,7 +60,7 @@ The decisions AD-01 to AD-14, with reasons, are in [PROJECT_SPEC section 21](../
 
 | Topic | Decision |
 | --- | --- |
-| Flags | Only SHA-256 hashes are stored. A lab has its own random flag, valid for that lab only |
+| Flags | Only SHA-256 hashes are stored. A lab has its own random flag, valid for that lab only. Lab challenges require `lab_id` on submission; submitting another user's live lab flag logs `flag.shared` in `audit_logs`. Repeat submissions on a solved challenge return `409` for that student |
 | Catalogue | Challenges are YAML files in `challenges/`, loaded by slug. Loading again changes nothing |
 | Research data | Researchers never reach the live database. Exports replace people with a keyed hash and expire |
 | Models | The platform never trains or runs a neural network. `research/` works offline on exports |

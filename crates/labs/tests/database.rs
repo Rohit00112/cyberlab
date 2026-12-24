@@ -169,9 +169,13 @@ test!(parallel_correct_flags_are_paid_once, test, {
     seed::run(&test.db, &[], &[badge], &[]).await.unwrap();
     let flag = FlagSubmit { flag: " IIC{right} ".into(), lab_id: None };
     let results = join_all((0..10).map(|_| submissions::submit(&test.db, &student, id, &flag))).await;
-    let points: i32 =
-        results.into_iter().map(|result| result.unwrap()).filter(|r| !r.already_solved).map(|r| r.points).sum();
-    assert_eq!(points, 100);
+    let successes: Vec<_> = results.iter().filter_map(|r| r.as_ref().ok()).collect();
+    let conflicts: Vec<_> = results.iter().filter_map(|r| r.as_ref().err()).collect();
+    assert_eq!(successes.len(), 1, "exactly one parallel submission succeeds");
+    assert_eq!(successes[0].points, 100);
+    assert!(!successes[0].already_solved);
+    assert_eq!(conflicts.len(), 9);
+    assert!(conflicts.iter().all(|error| error.kind == Kind::Conflict));
     assert_eq!(submissions::stats(&test.db, student.id).await.unwrap().points, 100);
     assert_eq!(test.count("SELECT count(*) FROM user_badges").await, 1, "the badge for the first solve, once");
 });
@@ -344,8 +348,202 @@ test!(competitions_move_on_time_and_count_only_their_own_time, test, {
     submissions::submit(&test.db, &late, challenge, &flag).await.unwrap();
     test.sql("UPDATE competitions SET end_at = now() - interval '1 hour'").await;
     assert_eq!(competitions::advance_due(&test.db).await.unwrap(), 1);
-    let board = competitions::leaderboard(&test.db, id, 10).await.unwrap();
+    let board = competitions::leaderboard(&test.db, id, 10, false).await.unwrap();
     let points: Vec<_> =
         board.items.iter().filter(|entry| entry.points > 0).map(|entry| entry.display_name.clone()).collect();
     assert_eq!(points, ["early"]);
+});
+
+test!(competition_registration_deadline_override_points_and_hidden_drafts, test, {
+    let organizer = test.person("organizer", "competition_organizer").await;
+    let author = test.person("author", "faculty").await;
+    let student = test.person("student", "student").await;
+    let challenge = test.challenge(&author, "Scored", json!({"points": 100})).await;
+    let now = Utc::now();
+
+    // O8: drafts are hidden from non-managers in list, get and leaderboard.
+    let draft_data: CompetitionCreate = serde_json::from_value(json!({
+        "title": "Secret Cup",
+        "start_at": now - TimeDelta::hours(1),
+        "end_at": now + TimeDelta::hours(2),
+        "registration_ends_at": now - TimeDelta::minutes(5),
+        "scoring_mode": "override",
+    }))
+    .unwrap();
+    let id = competitions::create(&test.db, &organizer, draft_data).await.unwrap().summary.id;
+    assert!(competitions::list(&test.db, None, false).await.unwrap().is_empty());
+    assert_eq!(competitions::list(&test.db, None, true).await.unwrap().len(), 1);
+    assert_eq!(competitions::get(&test.db, id, Some(student.id), false).await.unwrap_err().kind, Kind::NotFound);
+    assert_eq!(competitions::leaderboard(&test.db, id, 10, false).await.unwrap_err().kind, Kind::NotFound);
+    assert!(competitions::get(&test.db, id, Some(organizer.id), true).await.is_ok());
+
+    let add: CompetitionChallengeAdd =
+        serde_json::from_value(json!({"challenge_id": challenge, "points": 250})).unwrap();
+    competitions::add_challenge(&test.db, &organizer, id, &add).await.unwrap();
+    competitions::transition(&test.db, &organizer, id, Action::StartRegistration).await.unwrap();
+
+    // O6: registration is rejected after registration_ends_at.
+    assert_eq!(competitions::register(&test.db, &student, id).await.unwrap_err().kind, Kind::Conflict);
+    test.sql(&format!("UPDATE competitions SET registration_ends_at = now() + interval '1 hour' WHERE id = '{id}'"))
+        .await;
+    competitions::register(&test.db, &student, id).await.unwrap();
+
+    // O7: override scoring uses competition_challenges.points when set.
+    let flag = FlagSubmit { flag: "IIC{right}".into(), lab_id: None };
+    submissions::submit(&test.db, &student, challenge, &flag).await.unwrap();
+    let board = competitions::leaderboard(&test.db, id, 10, false).await.unwrap();
+    assert_eq!(board.items[0].points, 250);
+    let results = competitions::results(&test.db, id).await.unwrap();
+    assert_eq!(results.entries[0].points, 250);
+});
+
+test!(static_challenges_have_no_lab_and_template_version_overrides_image, test, {
+    use cyberlab_domain::templates::MachineTemplateCreate;
+    use cyberlab_store::templates;
+
+    let author = test.person("author", "faculty").await;
+    let student = test.person("student", "student").await;
+    let static_id = test.challenge(&author, "Static PCAP", json!({"environment_type": "static"})).await;
+    let labs = test.labs();
+    assert_eq!(labs.launch(&student, static_id, false, None).await.unwrap_err().kind, Kind::BadRequest);
+
+    let tpl: MachineTemplateCreate = serde_json::from_value(json!({
+        "slug": "ctf-box",
+        "title": "CTF Box",
+        "base_image": "custom/ctf-box:1.0",
+    }))
+    .unwrap();
+    templates::create(&test.db, &author, tpl).await.unwrap();
+    let ver = templates::create_version(
+        &test.db,
+        &author,
+        "ctf-box",
+        serde_json::from_value(json!({"image_ref": "registry.local/ctf-box:2.0"})).unwrap(),
+        templates::Limits { cpu: 4.0, memory_mb: 4096 },
+    )
+    .await
+    .unwrap();
+    let ch = test
+        .challenge(
+            &author,
+            "Templated Box",
+            json!({
+                "environment_type": "docker",
+                "template_version_id": ver.id,
+                "lab_config": {"image": "fallback:1.0"},
+            }),
+        )
+        .await;
+    let resolved = labs::config(
+        &test.db.get().await.unwrap(),
+        ch,
+        &cyberlab_domain::labs::Limits {
+            image: "alpine:3.20",
+            default_minutes: 60,
+            max_minutes: 240,
+            max_instances: 2,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(resolved.image, "registry.local/ctf-box:2.0");
+    assert_eq!(challenges::get(&test.db, &author, ch).await.unwrap().template_version_id, Some(ver.id));
+
+    let missing = json!({"environment_type": "docker", "template_version_id": Uuid::new_v4()});
+    let mut bad =
+        json!({"title": "Bad", "description": "d", "category": "Linux", "difficulty": "beginner", "points": 10});
+    bad.as_object_mut().unwrap().extend(missing.as_object().unwrap().clone());
+    assert_eq!(
+        challenges::create(&test.db, &author, serde_json::from_value(bad).unwrap()).await.unwrap_err().kind,
+        Kind::NotFound
+    );
+});
+
+test!(old_stopped_labs_are_reaped_by_the_sweep, test, {
+    let author = test.person("author", "faculty").await;
+    let student = test.person("student", "student").await;
+    let box_id = test.lab_challenge(&author, "Old Box").await;
+    let labs = test.labs();
+    let lab_id = labs.launch(&student, box_id, false, None).await.unwrap().id;
+    labs.stop(&student, lab_id).await.unwrap();
+    assert_eq!(labs.sweep().await.unwrap(), 0);
+    test.sql(&format!("UPDATE lab_instances SET updated_at = now() - interval '25 hours' WHERE id = '{lab_id}'")).await;
+    assert_eq!(labs.sweep().await.unwrap(), 1);
+    let lab = labs::get(&test.db, lab_id).await.unwrap();
+    assert_eq!(lab.status, "terminated");
+    assert!(lab.provider_ref.is_none());
+    assert_eq!(test.count("SELECT count(*) FROM audit_logs WHERE event = 'lab.reap_auto'").await, 1);
+});
+
+test!(lab_challenges_require_lab_id_and_audit_shared_flags, test, {
+    let author = test.person("author", "faculty").await;
+    let alice = test.person("alice", "student").await;
+    let bob = test.person("bob", "student").await;
+    let box_id = test.lab_challenge(&author, "Shared Flag Box").await;
+
+    // Submitting without lab_id is rejected on lab challenges.
+    let static_guess = FlagSubmit { flag: "IIC{right}".into(), lab_id: None };
+    assert_eq!(submissions::submit(&test.db, &alice, box_id, &static_guess).await.unwrap_err().kind, Kind::Conflict);
+
+    let labs = test.labs();
+    let alice_lab = labs.launch(&alice, box_id, false, None).await.unwrap().id;
+    let bob_lab = labs.launch(&bob, box_id, false, None).await.unwrap().id;
+    let shared_flag = "IIC{lab-alice123}";
+    let shared_hash = cyberlab_domain::flags::hash(shared_flag);
+    test.sql(&format!("UPDATE lab_instances SET flag_hash = '{shared_hash}' WHERE id = '{alice_lab}'")).await;
+
+    let attempt = FlagSubmit { flag: shared_flag.into(), lab_id: Some(bob_lab) };
+    let res = submissions::submit(&test.db, &bob, box_id, &attempt).await.unwrap();
+    assert!(!res.correct);
+    assert_eq!(test.count("SELECT count(*) FROM audit_logs WHERE event = 'flag.shared'").await, 1);
+});
+
+test!(correct_flag_closes_lab_and_blocks_relaunch_and_resubmission, test, {
+    let author = test.person("author", "faculty").await;
+    let student1 = test.person("student1", "student").await;
+    let student2 = test.person("student2", "student").await;
+    let box_id = test.lab_challenge(&author, "Auto Close Box").await;
+    let labs = test.labs();
+
+    let lab1_id = labs.launch(&student1, box_id, false, None).await.unwrap().id;
+    let flag1 = "IIC{lab-student1-solve}";
+    let hash1 = cyberlab_domain::flags::hash(flag1);
+    test.sql(&format!("UPDATE lab_instances SET flag_hash = '{hash1}' WHERE id = '{lab1_id}'")).await;
+
+    let solve1 =
+        submissions::submit(&test.db, &student1, box_id, &FlagSubmit { flag: flag1.into(), lab_id: Some(lab1_id) })
+            .await
+            .unwrap();
+    assert!(solve1.correct);
+    assert!(!solve1.already_solved);
+    assert_eq!(labs.close_for_challenge(&student1, box_id).await, 1);
+
+    assert_eq!(labs::get(&test.db, lab1_id).await.unwrap().status, "expired");
+    assert_eq!(
+        submissions::submit(&test.db, &student1, box_id, &FlagSubmit { flag: flag1.into(), lab_id: Some(lab1_id) })
+            .await
+            .unwrap_err()
+            .kind,
+        Kind::Conflict
+    );
+    assert_eq!(
+        submissions::submit(&test.db, &student1, box_id, &FlagSubmit { flag: flag1.into(), lab_id: None })
+            .await
+            .unwrap_err()
+            .kind,
+        Kind::Conflict
+    );
+    assert_eq!(labs.launch(&student1, box_id, false, None).await.unwrap_err().kind, Kind::Conflict);
+    assert_eq!(labs.reset(&student1, lab1_id).await.unwrap_err().kind, Kind::Conflict);
+
+    // Another student can still launch a lab and solve the same challenge.
+    let lab2_id = labs.launch(&student2, box_id, false, None).await.unwrap().id;
+    let flag2 = "IIC{lab-student2-solve}";
+    let hash2 = cyberlab_domain::flags::hash(flag2);
+    test.sql(&format!("UPDATE lab_instances SET flag_hash = '{hash2}' WHERE id = '{lab2_id}'")).await;
+    let solve2 =
+        submissions::submit(&test.db, &student2, box_id, &FlagSubmit { flag: flag2.into(), lab_id: Some(lab2_id) })
+            .await
+            .unwrap();
+    assert!(solve2.correct);
 });

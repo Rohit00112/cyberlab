@@ -11,10 +11,21 @@ use hyper_util::rt::TokioIo;
 use serde_json::{Map, Value, json};
 use std::path::PathBuf;
 use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 use tokio::time::timeout;
 
 const MAX_ANSWER: usize = 4 * 1024 * 1024;
+const MAX_UPGRADE_HEAD: usize = 8 * 1024;
+
+pub struct TerminalSession {
+    pub exec_id: String,
+    pub stream: UnixStream,
+    pub initial: Vec<u8>,
+}
+const CAP_DROP: [&str; 1] = ["ALL"];
+const CAP_ADD: [&str; 6] = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "NET_BIND_SERVICE", "SETGID", "SETUID"];
+const SECURITY_OPT: [&str; 1] = ["no-new-privileges:true"];
 
 pub struct Docker {
     socket: PathBuf,
@@ -50,6 +61,11 @@ impl Docker {
     }
 
     async fn request(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Answer> {
+        let bytes = Bytes::from(body.map(Value::to_string).unwrap_or_default());
+        self.request_raw(method, path, "application/json", bytes).await
+    }
+
+    async fn request_raw(&self, method: Method, path: &str, content_type: &str, body: Bytes) -> Result<Answer> {
         let unavailable =
             |reason: &dyn std::fmt::Display| ProviderError::new(format!("Docker socket unavailable: {reason}"));
         let stream = timeout(Duration::from_secs(5), UnixStream::connect(&self.socket))
@@ -60,8 +76,8 @@ impl Docker {
             .method(method)
             .uri(path)
             .header("host", "docker")
-            .header("content-type", "application/json")
-            .body(Full::new(Bytes::from(body.map(Value::to_string).unwrap_or_default())))
+            .header("content-type", content_type)
+            .body(Full::new(body))
             .map_err(|e| ProviderError::new(format!("Invalid Docker request: {e}")))?;
         let exchange = async {
             let (mut sender, connection) = hyper::client::conn::http1::handshake(TokioIo::new(stream)).await?;
@@ -81,6 +97,86 @@ impl Docker {
 
     async fn inspect(&self, id: &str) -> Result<Answer> {
         self.request(Method::GET, &format!("/v1.44/containers/{id}/json"), None).await
+    }
+
+    pub async fn open_terminal(&self, id: &str) -> Result<TerminalSession> {
+        let create = json!({
+            "AttachStdin": true,
+            "AttachStdout": true,
+            "AttachStderr": true,
+            "Tty": true,
+            "Privileged": false,
+            "Cmd": ["/bin/sh"],
+        });
+        let created = self.request(Method::POST, &format!("/v1.44/containers/{id}/exec"), Some(&create)).await?;
+        if created.status != 201 {
+            return fail(format!("terminal exec create failed: status {}", created.status));
+        }
+        let created = created.json();
+        let exec_id = created["Id"]
+            .as_str()
+            .filter(|eid| !eid.is_empty())
+            .ok_or_else(|| ProviderError::new("Docker exec creation did not return an ID"))?
+            .to_owned();
+
+        let body = r#"{"Detach":false,"Tty":true}"#;
+        let head = format!(
+            "POST /v1.44/exec/{exec_id}/start HTTP/1.1\r\n\
+             Host: docker\r\n\
+             Content-Type: application/json\r\n\
+             Connection: Upgrade\r\n\
+             Upgrade: tcp\r\n\
+             Content-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        let mut stream = timeout(Duration::from_secs(5), UnixStream::connect(&self.socket))
+            .await
+            .map_err(|e| ProviderError::new(format!("Docker socket unavailable: {e}")))?
+            .map_err(|e| ProviderError::new(format!("Docker socket unavailable: {e}")))?;
+        stream
+            .write_all(head.as_bytes())
+            .await
+            .map_err(|e| ProviderError::new(format!("terminal start write failed: {e}")))?;
+
+        let mut raw = Vec::with_capacity(512);
+        let mut chunk = [0u8; 512];
+        let header_end = timeout(Duration::from_secs(10), async {
+            loop {
+                if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+                    return Ok::<_, ProviderError>(pos + 4);
+                }
+                if raw.len() >= MAX_UPGRADE_HEAD {
+                    return fail("Docker upgrade headers too large");
+                }
+                let read = stream
+                    .read(&mut chunk)
+                    .await
+                    .map_err(|e| ProviderError::new(format!("terminal upgrade read failed: {e}")))?;
+                if read == 0 {
+                    return fail("Docker closed connection during terminal upgrade");
+                }
+                raw.extend_from_slice(&chunk[..read]);
+            }
+        })
+        .await
+        .map_err(|_| ProviderError::new("Docker did not answer terminal upgrade in time"))??;
+        let status = String::from_utf8_lossy(&raw[..header_end]);
+        if !status.starts_with("HTTP/1.1 101") {
+            return fail("Docker refused terminal upgrade");
+        }
+        let initial = raw.split_off(header_end);
+        Ok(TerminalSession { exec_id, stream, initial })
+    }
+
+    pub async fn resize_terminal(&self, exec_id: &str, cols: u16, rows: u16) -> Result<()> {
+        let cols = cols.clamp(10, 500);
+        let rows = rows.clamp(5, 200);
+        let path = format!("/v1.44/exec/{exec_id}/resize?h={rows}&w={cols}");
+        let answer = self.request(Method::POST, &path, None).await?;
+        if !matches!(answer.status, 200 | 204) {
+            return fail(format!("terminal resize failed: status {}", answer.status));
+        }
+        Ok(())
     }
 
     async fn start(&self, id: &str, new: &NewMachine<'_>) -> Result<String> {
@@ -138,13 +234,25 @@ impl Provider for Docker {
         }
     }
 
+    async fn remove_network(&self, name: &str) -> Result<()> {
+        match self.request(Method::DELETE, &format!("/v1.44/networks/{name}"), None).await?.status {
+            204 | 404 => Ok(()),
+            status => fail(format!("failed to remove network {name}: status {status}")),
+        }
+    }
+
     async fn create(&self, new: &NewMachine<'_>) -> Result<Created> {
+        let tar = flags::tar_archive(new.flag_path, new.flag)
+            .map_err(|reason| ProviderError::new(format!("invalid flag archive: {reason}")))?;
         let mut host = self.limits.clone();
         host.insert("NetworkMode".into(), json!(new.network));
+        host.insert("CapDrop".into(), json!(CAP_DROP));
+        host.insert("CapAdd".into(), json!(CAP_ADD));
+        host.insert("SecurityOpt".into(), json!(SECURITY_OPT));
         let container = json!({
             "Image": new.image,
-            "Cmd": flags::container_command(new.flag_path, new.flag),
             "Tty": true,
+            "OpenStdin": true,
             "AttachStdout": false,
             "Labels": {"iic.cyberlab.managed": "true"},
             "HostConfig": host,
@@ -157,7 +265,21 @@ impl Provider for Docker {
         let created = created.json();
         let id = created["Id"].as_str().filter(|id| !id.is_empty());
         let id = id.ok_or_else(|| ProviderError::new("Docker container creation did not return an ID"))?;
-        match self.start(id, new).await {
+        let run = async {
+            let uploaded = self
+                .request_raw(
+                    Method::PUT,
+                    &format!("/v1.44/containers/{id}/archive?path=/"),
+                    "application/x-tar",
+                    Bytes::from(tar),
+                )
+                .await?;
+            if uploaded.status != 200 {
+                return fail(format!("flag upload failed: status {}", uploaded.status));
+            }
+            self.start(id, new).await
+        };
+        match run.await {
             Ok(ip) => Ok(Created { provider_ref: id.to_owned(), ip }),
             Err(error) => match self.remove(id).await {
                 Ok(()) => Err(error),

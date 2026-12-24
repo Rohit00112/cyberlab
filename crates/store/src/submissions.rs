@@ -89,15 +89,29 @@ async fn expected_hash(
     challenge_id: Uuid,
     data: &FlagSubmit,
 ) -> Result<(String, String)> {
-    let (slug, status, flag_hash): (String, String, Option<String>) = client
-        .opt("SELECT slug, status, flag_hash FROM challenges WHERE id = $1", &[&challenge_id])
+    let (slug, status, flag_hash, environment_type): (String, String, Option<String>, String) = client
+        .opt("SELECT slug, status, flag_hash, environment_type FROM challenges WHERE id = $1", &[&challenge_id])
         .await?
         .ok_or_else(not_found)?;
     if status != "published" {
         return Err(not_found());
     }
-    let flag_hash = flag_hash.ok_or_else(|| Error::bad_request("This challenge has no flag configured"))?;
-    let Some(lab_id) = data.lab_id else { return Ok((slug, flag_hash)) };
+    let solved: bool = client
+        .scalar(
+            "SELECT EXISTS (SELECT 1 FROM submissions WHERE challenge_id = $1 AND user_id = $2 AND is_correct)",
+            &[&challenge_id, &actor.id],
+        )
+        .await?;
+    if solved {
+        return Err(Error::conflict("Challenge already solved"));
+    }
+    let Some(lab_id) = data.lab_id else {
+        if cyberlab_domain::challenges::has_lab(&environment_type) {
+            return Err(Error::conflict("Start your lab session before submitting its flag"));
+        }
+        let flag_hash = flag_hash.ok_or_else(|| Error::bad_request("This challenge has no flag configured"))?;
+        return Ok((slug, flag_hash));
+    };
     let (owner, lab_challenge, status, lab_hash, expired): (Uuid, Uuid, String, Option<String>, bool) = client
         .opt(
             "SELECT user_id, challenge_id, status, flag_hash, coalesce(expires_at < now(), false)
@@ -154,6 +168,22 @@ pub async fn submit(db: &Db, actor: &Actor, challenge_id: Uuid, data: &FlagSubmi
             &[&challenge_id, &actor.id],
         )
         .await?;
+        let submitted_hash = flags::hash(&data.flag);
+        let shared: Option<(Uuid, Uuid)> = tx
+            .opt(
+                "SELECT id, user_id FROM lab_instances
+                 WHERE challenge_id = $1 AND flag_hash = $2 AND user_id <> $3 LIMIT 1",
+                &[&challenge_id, &submitted_hash, &actor.id],
+            )
+            .await?;
+        if let Some((owner_lab_id, owner_user_id)) = shared {
+            let details = json!({
+                "owner_lab_id": owner_lab_id,
+                "owner_user_id": owner_user_id,
+                "submitted_lab_id": data.lab_id,
+            });
+            actor.audit(&tx, "flag.shared", &slug, Some(details)).await?;
+        }
         actor.audit(&tx, "submission.attempt", &slug, Some(json!({"correct": false, "points": 0}))).await?;
         refresh_difficulty(&tx, challenge_id).await?;
         tx.commit().await?;
@@ -178,10 +208,7 @@ pub async fn submit(db: &Db, actor: &Actor, challenge_id: Uuid, data: &FlagSubmi
         )
         .await?;
     if solved {
-        let details = json!({"correct": true, "already_solved": true});
-        actor.audit(&tx, "submission.attempt", &slug, Some(details)).await?;
-        tx.commit().await?;
-        return Ok(FlagSubmitResult { correct: true, points: 0, already_solved: true, message: "Already solved" });
+        return Err(Error::conflict("Challenge already solved"));
     }
     let revealed: i64 = tx
         .scalar(

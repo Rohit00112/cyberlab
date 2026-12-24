@@ -1315,6 +1315,7 @@
             }
           },
           "404": {},
+          "409": {},
           "429": {}
         }
       }
@@ -1350,7 +1351,10 @@
           }
         },
         "security": [
-          {}
+          {},
+          {
+            "bearer": []
+          }
         ]
       },
       "post": {
@@ -1633,7 +1637,10 @@
           "404": {}
         },
         "security": [
-          {}
+          {},
+          {
+            "bearer": []
+          }
         ]
       }
     },
@@ -1951,11 +1958,10 @@
                 }
               }
             }
-          }
-        },
-        "security": [
-          {}
-        ]
+          },
+          "401": {},
+          "403": {}
+        }
       }
     },
     "/api/v1/labs": {
@@ -2225,6 +2231,41 @@
               }
             }
           },
+          "404": {},
+          "409": {},
+          "503": {}
+        }
+      }
+    },
+    "/api/v1/labs/{lab_id}/terminal/ticket": {
+      "post": {
+        "tags": [
+          "labs"
+        ],
+        "summary": "Mints a short-lived ticket for opening the interactive WebSocket terminal of a running lab.",
+        "operationId": "terminal_ticket",
+        "parameters": [
+          {
+            "name": "lab_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalTicketOut"
+                }
+              }
+            }
+          },
+          "400": {},
           "404": {},
           "409": {},
           "503": {}
@@ -4008,6 +4049,13 @@
           "status": {
             "type": "string"
           },
+          "template_version_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -4206,6 +4254,13 @@
           },
           "status": {
             "type": "string"
+          },
+          "template_version_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "title": {
             "type": "string"
@@ -4479,6 +4534,13 @@
               "string",
               "null"
             ]
+          },
+          "template_version_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "title": {
             "type": [
@@ -7498,6 +7560,22 @@
           "role": {
             "type": "string",
             "description": "`captain` or `member`."
+          }
+        }
+      },
+      "TerminalTicketOut": {
+        "type": "object",
+        "required": [
+          "ticket",
+          "expires_in_seconds"
+        ],
+        "properties": {
+          "expires_in_seconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ticket": {
+            "type": "string"
           }
         }
       },

@@ -868,6 +868,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/labs/{lab_id}/terminal/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mints a short-lived ticket for opening the interactive WebSocket terminal of a running lab. */
+        post: operations["terminal_ticket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leaderboard": {
         parameters: {
             query?: never;
@@ -1533,6 +1550,8 @@ export interface components {
             prerequisites?: string[];
             skills?: string[];
             status?: string;
+            /** Format: uuid */
+            template_version_id?: string | null;
             title: string;
         };
         ChallengeDifficultyOut: {
@@ -1587,6 +1606,8 @@ export interface components {
             skills: string[];
             slug: string;
             status: string;
+            /** Format: uuid */
+            template_version_id?: string | null;
             title: string;
             /** Format: date-time */
             updated_at: string;
@@ -1660,6 +1681,8 @@ export interface components {
             prerequisites?: string[] | null;
             skills?: string[] | null;
             status?: string | null;
+            /** Format: uuid */
+            template_version_id?: string | null;
             title?: string | null;
         };
         CompetitionAnalyticsOut: {
@@ -2480,6 +2503,11 @@ export interface components {
             name: string;
             /** @description `captain` or `member`. */
             role: string;
+        };
+        TerminalTicketOut: {
+            /** Format: int64 */
+            expires_in_seconds: number;
+            ticket: string;
         };
         UserProfile: components["schemas"]["UserStats"] & {
             /** Format: date-time */
@@ -3570,6 +3598,12 @@ export interface operations {
                 };
                 content?: never;
             };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -4127,6 +4161,18 @@ export interface operations {
                     "application/json": components["schemas"]["LabHealth"];
                 };
             };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     my_labs: {
@@ -4365,6 +4411,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LabOut"];
                 };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    terminal_ticket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lab_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalTicketOut"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             404: {
                 headers: {

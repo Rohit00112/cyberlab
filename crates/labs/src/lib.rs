@@ -274,6 +274,26 @@ impl Labs {
         store::show(&self.db, id, None).await
     }
 
+    /// Expires active labs belonging to a student after they solve a challenge.
+    /// Infrastructure failures are logged so an already-committed solve still succeeds.
+    pub async fn close_for_challenge(&self, actor: &Actor, challenge_id: Uuid) -> usize {
+        let active = match store::active_for_challenge(&self.db, actor.id, challenge_id).await {
+            Ok(labs) => labs,
+            Err(error) => {
+                tracing::warn!(%challenge_id, user = %actor.id, ?error, "could not list active labs after solve");
+                return 0;
+            }
+        };
+        let mut closed = 0;
+        for lab in active {
+            match self.expire(actor, lab.id).await {
+                Ok(_) => closed += 1,
+                Err(error) => tracing::warn!(lab = %lab.id, ?error, "could not close lab after solve"),
+            }
+        }
+        closed
+    }
+
     /// Stops and removes the machine, whatever state the lab is in.
     pub async fn terminate(&self, actor: &Actor, id: Uuid) -> Result<store::LabAdminOut> {
         actor.require(cyberlab_domain::Permission::LabAdmin)?;
@@ -320,14 +340,50 @@ impl Labs {
         Ok(json!({"lab_id": lab.id, "provider": lab.provider, "logs": logs}))
     }
 
-    /// Ends overdue labs and fails stuck ones. Returns how many changed. A machine that cannot be
-    /// stopped is tried again next time, because its lab must not be shown as ended.
+    pub async fn open_terminal(&self, lab: &Lab) -> Result<docker::TerminalSession> {
+        if lab.provider != "docker" {
+            return Err(Error::bad_request("Web terminal is only supported for Docker labs"));
+        }
+        let machine =
+            lab.provider_ref.as_deref().ok_or_else(|| Error::unavailable("Lab provider reference is missing"))?;
+        self.docker.open_terminal(machine).await.map_err(unavailable("Unable to open lab terminal"))
+    }
+
+    pub async fn resize_terminal(&self, exec_id: &str, cols: u16, rows: u16) -> Result<()> {
+        self.docker.resize_terminal(exec_id, cols, rows).await.map_err(unavailable("Unable to resize lab terminal"))
+    }
+
+    /// Ends overdue labs, fails stuck ones, and removes old stopped/expired/failed machines.
+    /// Returns how many changed. A machine that cannot be stopped or removed is tried again next time.
     pub async fn sweep(&self) -> Result<usize> {
         let mut changed = store::time_out(&self.db, self.settings.provisioning_timeout_minutes).await?;
         for lab in store::overdue(&self.db).await? {
             match self.stop_machine(&lab).await {
                 Ok(()) => changed += usize::from(store::expired(&self.db, &lab).await?),
                 Err(error) => tracing::warn!(lab = %lab.id, ?error, "an overdue lab could not be stopped"),
+            }
+        }
+        if self.settings.gc_after_hours > 0 {
+            for lab in store::reapable(&self.db, self.settings.gc_after_hours).await? {
+                let Some(machine) = lab.provider_ref.as_deref() else { continue };
+                let removed = match self.provider(&lab.provider) {
+                    Ok(provider) => provider.remove(machine).await,
+                    Err(error) => Err(error),
+                };
+                if let Err(error) = removed {
+                    tracing::warn!(lab = %lab.id, ?error, "an old lab machine could not be removed");
+                    continue;
+                }
+                if store::reaped(&self.db, &lab).await? {
+                    changed += 1;
+                    if lab.provider == "docker"
+                        && let Some(network) = lab.network_name.as_deref()
+                        && !store::network_in_use(&self.db, network).await?
+                        && let Err(error) = self.docker.remove_network(network).await
+                    {
+                        tracing::warn!(network, ?error, "an unused Docker lab network could not be removed");
+                    }
+                }
             }
         }
         Ok(changed)

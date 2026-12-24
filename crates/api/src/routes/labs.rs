@@ -3,20 +3,35 @@ use crate::error::Answer;
 use crate::extract::{Json, Path, Query};
 use crate::state::App;
 use axum::extract::State;
+use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
+use axum::http::header::CACHE_CONTROL;
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::IntoResponse;
 use axum::response::sse::{Event, Sse};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use bytes::Bytes;
+use chrono::Utc;
 use cyberlab_domain::labs::{LabExtendIn, SETTLED};
 use cyberlab_domain::{Error, Result, Validate, Violations};
-use cyberlab_store::Actor;
+use cyberlab_store::db::Js;
 use cyberlab_store::labs::{self, Lab, LabAdminOut, LabOut};
-use futures_util::{Stream, stream};
+use cyberlab_store::{Actor, audit};
+use futures_util::{SinkExt, Stream, StreamExt, stream};
+use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use sha2::Sha256;
 use std::convert::Infallible;
 use std::time::Duration;
+use subtle::ConstantTimeEq;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
+
+type HmacSha256 = Hmac<Sha256>;
+const TICKET_SECONDS: i64 = 30;
+const TICKET_PREFIX: &[u8] = b"cyberlab-terminal-ticket:";
 
 type Learner = Can<to::LabLaunch>;
 
@@ -36,11 +51,12 @@ pub fn quick() -> OpenApiRouter<App> {
         .routes(routes!(my_labs))
         .routes(routes!(lab_status))
         .routes(routes!(lab_logs))
+        .routes(routes!(terminal_ticket))
         .routes(routes!(admin_list_labs))
 }
 
 pub fn stream() -> OpenApiRouter<App> {
-    OpenApiRouter::new().routes(routes!(lab_events))
+    OpenApiRouter::new().routes(routes!(lab_events)).route("/labs/{lab_id}/terminal", axum::routing::get(lab_terminal))
 }
 
 /// Work on a machine continues when the caller goes away. Otherwise the machine could be left
@@ -228,4 +244,183 @@ async fn lab_events(
         }
     });
     Ok(([("cache-control", "no-cache"), ("x-accel-buffering", "no")], Sse::new(events)))
+}
+
+#[derive(Serialize, ToSchema)]
+struct TerminalTicketOut {
+    ticket: String,
+    expires_in_seconds: i64,
+}
+
+#[derive(Deserialize)]
+struct TerminalQuery {
+    ticket: String,
+}
+impl Validate for TerminalQuery {}
+
+#[derive(Deserialize)]
+struct ResizeFrame {
+    #[serde(rename = "type")]
+    kind: String,
+    cols: u16,
+    rows: u16,
+}
+
+fn sign_ticket(secret: &str, lab_id: Uuid, user_id: Uuid, exp: i64) -> Result<String> {
+    let encoded = URL_SAFE_NO_PAD.encode(format!("{lab_id}:{user_id}:{exp}").as_bytes());
+    let mut mac =
+        HmacSha256::new_from_slice(secret.as_bytes()).map_err(|_| Error::internal("Terminal ticket signing failed"))?;
+    mac.update(TICKET_PREFIX);
+    mac.update(encoded.as_bytes());
+    Ok(format!("{encoded}.{}", hex::encode(mac.finalize().into_bytes())))
+}
+
+fn verify_ticket(secret: &str, ticket: &str, expected_lab: Uuid) -> Result<Uuid> {
+    let bad = || Error::unauthorized("Invalid or expired terminal ticket");
+    let (encoded, sig) = ticket.split_once('.').ok_or_else(bad)?;
+    let mut mac =
+        HmacSha256::new_from_slice(secret.as_bytes()).map_err(|_| Error::internal("Terminal ticket check failed"))?;
+    mac.update(TICKET_PREFIX);
+    mac.update(encoded.as_bytes());
+    let expected = hex::encode(mac.finalize().into_bytes());
+    if !bool::from(sig.as_bytes().ct_eq(expected.as_bytes())) {
+        return Err(bad());
+    }
+    let decoded = URL_SAFE_NO_PAD.decode(encoded.as_bytes()).map_err(|_| bad())?;
+    let text = std::str::from_utf8(&decoded).map_err(|_| bad())?;
+    let mut parts = text.split(':');
+    let (Some(lab), Some(user), Some(exp), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
+        return Err(bad());
+    };
+    let lab_id = Uuid::parse_str(lab).map_err(|_| bad())?;
+    let user_id = Uuid::parse_str(user).map_err(|_| bad())?;
+    let exp = exp.parse::<i64>().map_err(|_| bad())?;
+    if lab_id != expected_lab || exp < Utc::now().timestamp() {
+        return Err(bad());
+    }
+    Ok(user_id)
+}
+
+fn ensure_terminal_ready(lab: &Lab) -> Result<()> {
+    if !lab.is("running") {
+        return Err(Error::conflict("Lab must be running to open a terminal"));
+    }
+    if lab.expires_at.is_some_and(|at| at <= Utc::now()) {
+        return Err(Error::conflict("Lab session has expired"));
+    }
+    if lab.provider != "docker" {
+        return Err(Error::bad_request("Web terminal is only supported for Docker labs"));
+    }
+    if lab.provider_ref.is_none() {
+        return Err(Error::unavailable("Lab provider reference is missing"));
+    }
+    Ok(())
+}
+
+/// Mints a short-lived ticket for opening the interactive WebSocket terminal of a running lab.
+#[utoipa::path(post, path = "/labs/{lab_id}/terminal/ticket", tag = "labs", responses((status = 200, body = TerminalTicketOut), (status = 400), (status = 404), (status = 409), (status = 503)))]
+async fn terminal_ticket(user: Learner, State(app): State<App>, Path(lab_id): Path<Uuid>) -> Answer<impl IntoResponse> {
+    let lab = app.labs.accessible(&user, lab_id).await?;
+    ensure_terminal_ready(&lab)?;
+    let exp = Utc::now().timestamp() + TICKET_SECONDS;
+    let ticket = sign_ticket(app.settings.app_secret.expose(), lab_id, user.id, exp)?;
+    Ok(([(CACHE_CONTROL, "no-store")], Json(TerminalTicketOut { ticket, expires_in_seconds: TICKET_SECONDS })))
+}
+
+async fn lab_terminal(
+    State(app): State<App>,
+    Path(lab_id): Path<Uuid>,
+    Query(q): Query<TerminalQuery>,
+    ws: WebSocketUpgrade,
+) -> Answer<axum::response::Response> {
+    let user_id = verify_ticket(app.settings.app_secret.expose(), &q.ticket, lab_id)?;
+    let mut client = app.db.get().await?;
+    let row = client
+        .query_opt("SELECT is_active, roles FROM users WHERE id = $1", &[&user_id])
+        .await
+        .map_err(Error::from)?
+        .ok_or_else(|| Error::unauthorized("Invalid or expired terminal ticket"))?;
+    let is_active: bool = row.try_get(0).map_err(Error::from)?;
+    if !is_active {
+        return Err(Error::forbidden("Account suspended — contact an administrator").into());
+    }
+    let roles: Js<Vec<String>> = row.try_get(1).map_err(Error::from)?;
+    let actor = Actor { id: user_id, roles: roles.0, ip: None };
+    let lab = app.labs.accessible(&actor, lab_id).await?;
+    ensure_terminal_ready(&lab)?;
+    let tx = client.transaction().await.map_err(Error::from)?;
+    audit::write(&tx, "lab.terminal.open", Some(user_id), Some(&lab_id.to_string()), None, None).await?;
+    tx.commit().await.map_err(Error::from)?;
+    drop(client);
+
+    let session = app.labs.open_terminal(&lab).await?;
+    let remaining = lab
+        .expires_at
+        .map(|at| (at - Utc::now()).to_std().unwrap_or(Duration::ZERO))
+        .unwrap_or(Duration::from_secs(4 * 3600));
+    let deadline = tokio::time::Instant::now() + remaining;
+
+    Ok(ws.on_upgrade(move |socket| relay_terminal(app, socket, session, deadline)))
+}
+
+async fn relay_terminal(
+    app: App,
+    socket: WebSocket,
+    session: cyberlab_labs::docker::TerminalSession,
+    deadline: tokio::time::Instant,
+) {
+    let exec_id = session.exec_id;
+    let (mut ws_tx, mut ws_rx) = socket.split();
+    if !session.initial.is_empty() && ws_tx.send(Message::Binary(Bytes::from(session.initial))).await.is_err() {
+        return;
+    }
+    let (mut pty_rx, mut pty_tx) = session.stream.into_split();
+    let mut stopping = app.stopping.clone();
+    let mut buf = [0u8; 4096];
+    let close_reason = loop {
+        tokio::select! {
+            read = pty_rx.read(&mut buf) => match read {
+                Ok(0) | Err(_) => break Some("Shell session ended"),
+                Ok(n) => {
+                    if ws_tx.send(Message::Binary(Bytes::copy_from_slice(&buf[..n]))).await.is_err() {
+                        break None;
+                    }
+                }
+            },
+            incoming = ws_rx.next() => match incoming {
+                Some(Ok(Message::Binary(data))) => {
+                    if pty_tx.write_all(&data).await.is_err() {
+                        break Some("Shell session ended");
+                    }
+                }
+                Some(Ok(Message::Text(text))) => {
+                    if let Ok(frame) = serde_json::from_str::<ResizeFrame>(&text)
+                        && frame.kind == "resize"
+                    {
+                        let _ = app.labs.resize_terminal(&exec_id, frame.cols, frame.rows).await;
+                    } else if pty_tx.write_all(text.as_bytes()).await.is_err() {
+                        break Some("Shell session ended");
+                    }
+                }
+                Some(Ok(Message::Close(_))) | None => break None,
+                Some(Ok(_)) => {}
+                Some(Err(_)) => break None,
+            },
+            _ = async {
+                loop {
+                    if *stopping.borrow() {
+                        break;
+                    }
+                    if stopping.changed().await.is_err() {
+                        break;
+                    }
+                }
+            } => break Some("Server is restarting"),
+            () = tokio::time::sleep_until(deadline) => break Some("Lab expired"),
+        }
+    };
+    if let Some(reason) = close_reason {
+        let _ = ws_tx.send(Message::Close(Some(CloseFrame { code: 1000, reason: reason.into() }))).await;
+    }
+    let _ = ws_tx.close().await;
 }

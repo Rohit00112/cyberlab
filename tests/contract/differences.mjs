@@ -3,6 +3,10 @@
 const every = (found, pattern) => found.every((line) => pattern.test(line));
 
 const byRequest = [
+  ["O1 tokens without an audience are rejected", /^GET \/auth\/me$/, (e, a) => e.status === 200 && a.status === 401],
+  ["Solved challenges reject repeat submissions with 409", /^POST \/challenges\/[^/]+\/submissions$/, (e, a) =>
+    e.status === 201 && e.body?.already_solved === true && a.status === 409],
+  ["GET /health/lab requires lab.admin", /^GET \/health\/lab$/, (e, a) => e.status === 200 && (a.status === 401 || a.status === 403)],
   ["D13 an unknown or circular parent skill is refused", /^(POST|PATCH) \/admin\/skills/, (e, a) =>
     (e.status === 500 && a.status === 404) || (e.status === 200 && a.status === 400)],
   ["D13 the circular parent was stored, so the path named itself", /^GET \/admin\/skills$/, (e, a, f) => every(f, /^\.body\.\d+\.path:/)],
@@ -16,8 +20,10 @@ const byRequest = [
   ["D41 everybody sees how many published challenges use a skill", /^GET \/skills$/, (e, a, f) =>
     every(f, /\.challenge_count: expected 0, got \d+$/)],
   ["D22 a competition cannot end before it starts", /^POST \/competitions$/, (e, a) => e.status === 201 && a.status === 400],
-  ["D22 the competition that ends before it starts is missing", /^GET \/competitions$/, (e, a) =>
-    sameSet(e.body.filter((item) => item.slug !== "backwards"), a.body)],
+  ["D22/O8 backwards and draft competitions are hidden", /^GET \/competitions$/, (e, a) =>
+    sameSet(e.body.filter((item) => item.slug !== "backwards" && item.status !== "draft"), a.body)],
+  ["O8 draft competitions are hidden from non-managers", /^GET \/competitions\/[^/]+$/, (e, a) =>
+    e.status === 200 && e.body?.status === "draft" && a.status === 404],
   ["D25 CSV writes whole numbers without .0, and evidence as JSON", /\/download$/, (e, a) =>
     a.status === 200 && plainCsv(e.body) === plainCsv(a.body)],
   ["the JSON in an event has no spaces", /\/events$/, (e, a) => tight(e.body) === tight(a.body)],

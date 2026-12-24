@@ -115,7 +115,7 @@ impl Verifier {
         let key = known.or(keys.keys.first()).ok_or_else(|| Error::internal("the identity provider has no keys"))?;
         let claims = decode::<Claims>(token, &DecodingKey::from_jwk(key)?, &self.validation)?.claims;
         let accepted = match &claims.aud {
-            None => true,
+            None => false,
             Some(Audience::One(name)) => AUDIENCES.contains(&name.as_str()),
             Some(Audience::Many(names)) => names.iter().any(|name| AUDIENCES.contains(&name.as_str())),
         };

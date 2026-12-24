@@ -61,6 +61,8 @@ if len(files) != 1:
 prod, dev = json.load(open(files[0])), json.load(open("deploy/keycloak/realm-export.json"))
 if prod.get("users"):
     print("creates accounts:", ", ".join(u["username"] for u in prod["users"]))
+if prod.get("registrationAllowed") is not False:
+    print("production must disable open self-registration (registrationAllowed: false)")
 for client in prod["clients"]:
     if not client.get("publicClient") and client.get("secret") != "${OIDC_CLIENT_SECRET}":
         print("client", client["clientId"], "does not take its secret from OIDC_CLIENT_SECRET")
@@ -69,6 +71,7 @@ for client in prod["clients"]:
 # Everything else must match, so that the two files cannot drift apart.
 for realm in (prod, dev):
     realm.pop("users", None)
+    realm.pop("registrationAllowed", None)
     for client in realm["clients"]:
         for key in ("secret", "redirectUris", "webOrigins"):
             client.pop(key, None)

@@ -53,6 +53,7 @@ pub struct LabSettings {
     pub max_expiry_minutes: i64,
     pub max_instances_per_user: i64,
     pub provisioning_timeout_minutes: i64,
+    pub gc_after_hours: i64,
     pub docker_socket: String,
     pub cpu_limit: f64,
     pub memory_limit_mb: i64,
@@ -125,6 +126,7 @@ impl Settings {
                 max_expiry_minutes: number(&get, "LAB_MAX_EXPIRY_MINUTES", 240)?,
                 max_instances_per_user: number(&get, "LAB_MAX_INSTANCES_PER_USER", 2)?,
                 provisioning_timeout_minutes: number(&get, "LAB_PROVISIONING_TIMEOUT_MINUTES", 10)?,
+                gc_after_hours: number(&get, "LAB_GC_AFTER_HOURS", 24)?,
                 docker_socket: text("LAB_DOCKER_SOCKET", "/var/run/docker.sock")
                     .trim_start_matches("unix://")
                     .to_owned(),
@@ -217,5 +219,8 @@ mod tests {
         assert!(settings(&[("PROXMOX_VERIFY_SSL", "maybe")]).is_err());
         let s = settings(&[("APP_SECRET", "hunter2")]).unwrap_or_else(|e| panic!("{e}"));
         assert!(!format!("{s:?}").contains("hunter2"));
+        assert_eq!(s.labs.gc_after_hours, 24);
+        let custom = settings(&[("LAB_GC_AFTER_HOURS", "0")]).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(custom.labs.gc_after_hours, 0);
     }
 }
