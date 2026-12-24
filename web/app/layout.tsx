@@ -1,48 +1,39 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono, Space_Grotesk } from "next/font/google";
-import "@/app/globals.css";
+import type { Metadata, Viewport } from "next";
+import { Overpass, Overpass_Mono } from "next/font/google";
+import { headers } from "next/headers";
+import { CSPProvider } from "@base-ui/react/csp-provider";
+import type { ReactNode } from "react";
+import { Toasts } from "@/components/ui/toast";
+import { THEME_SCRIPT } from "@/lib/theme";
+import "./globals.css";
 
-import { AuthProvider } from "@/components/providers/auth-provider";
-import { ThemeProvider } from "@/components/providers/theme-provider";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
-  subsets: ["latin"],
-});
+const sans = Overpass({ subsets: ["latin"], variable: "--font-overpass", display: "swap" });
+const mono = Overpass_Mono({ subsets: ["latin"], variable: "--font-overpass-mono", display: "swap", preload: false });
 
 export const metadata: Metadata = {
-  title: "IIC CyberLab",
-  description: "Cybersecurity training, simulation, competition and skill analytics platform",
+  title: { default: "IIC CyberLab", template: "%s | IIC CyberLab" },
+  description: "The cybersecurity range of IIC: challenges, private lab machines, learning paths and competitions.",
+};
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#eef1f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#1a2027" },
+  ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Reading the nonce also makes every page render per request, which the policy needs.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${spaceGrotesk.variable} h-full antialiased dark`}
-      suppressHydrationWarning
-    >
+    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("cyberlab-theme");if(t!=="light"&&t!=="dark"){t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme:light)").matches)?"light":"dark";}var h=document.documentElement;h.classList.toggle("dark",t==="dark");h.style.colorScheme=t}catch(e){}})()`,
-          }}
-        />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col">
-        <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
-        </ThemeProvider>
+      <body>
+        <CSPProvider nonce={nonce}>
+          <div className="isolate">{children}</div>
+          <Toasts />
+        </CSPProvider>
       </body>
     </html>
   );

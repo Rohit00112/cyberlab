@@ -1,68 +1,67 @@
-# Operations & Deployment Runbook
+# Operations
 
-Production-oriented notes for IIC CyberLab (Phase 7, PRD §47–§53).
+Source: the files in `deploy/`, and PRD sections 47 to 53. This page tells an operator how to install, upgrade, watch and back up the platform. Daily checks and incidents are in the [runbook](runbook.md). The Proxmox part records staging work of 2026 and is not a permission to offer virtual machines to students.
 
-## Deployment
+## Install
 
-Run the production stack using `deploy/compose.prod.yml`, which overrides the dev
-compose and publishes **only** Caddy ports 80/443. On a fresh installation,
-apply schema migrations and initialize the restricted Rust database roles
-before starting the API and Rust service:
+One host with Docker Engine 25 or newer and the Compose plugin, two host names that point to it, and open ports 80 and 443.
 
-```bash
-# 1. Prepare a production .env from the template (fill REAL secrets)
-cp .env.production.example .env
-#    Its COMPOSE_FILE line selects the production stack for every command below.
+1. Prepare the settings. Every value in angle brackets needs a real one. `openssl rand -hex 32` makes a good password.
 
-# 2. Replace cyberlab.example.org/auth.example.org in the production Compose
-#    file, the Caddyfile and deploy/keycloak/realm-production.json, and in
-#    .env values such as CORS_ORIGINS.
+   ```bash
+   cp .env.production.example .env
+   ```
 
-# 3. Build the application images, then start the infrastructure services.
-docker compose build api security-core web celery-worker
-docker compose up -d postgres redis keycloak
+2. Replace `cyberlab.example.org` and `auth.example.org` in `deploy/compose.prod.yml`, `deploy/caddy/Caddyfile`, `deploy/keycloak/realm-production.json` and `.env`. The website contains its addresses, so a later change needs a new build.
 
-# 4. Run Alembic migrations without triggering the API's Rust health dependency.
-docker compose run --rm --no-deps api alembic upgrade head
+3. Create the folder for research exports. It belongs to the user of the API.
 
-# 5. Create or refresh the limited Rust read/write roles and grants.
-docker compose --profile maintenance run --rm security-core-role-init
+   ```bash
+   sudo install -d -o 10001 -g 10001 -m 750 data/research
+   ```
 
-# 6. New installation only: create the first administrator (next section).
+4. Give Docker enough addresses. Each student gets an own network, and the default is enough for about 30 of them. Put this into `/etc/docker/daemon.json` and restart Docker. The range is the one that the VPN files name.
 
-# 7. Start the rest of the stack.
-docker compose up -d
-```
+   ```json
+   { "default-address-pools": [{ "base": "10.100.0.0/16", "size": 26 }] }
+   ```
 
-Re-run step 5 after schema migrations that add or change fields accessed by
-Rust, before restarting the Rust service. The production PostgreSQL bootstrap
-creates the Keycloak database using `POSTGRES_USER` as its owner and skips the
-developer-only `cyberlab_test` database. Changing `POSTGRES_USER` does not
-rename roles inside an already initialized persistent PostgreSQL volume.
-Existing volumes also retain any `cyberlab_test` database created before this
-change; inspect those separately before deciding whether to remove them.
+5. Download the image of the sample labs. The platform never downloads images by itself.
 
-The frontend embeds `NEXT_PUBLIC_*` settings when `pnpm build` runs. Update
-`web.build.args` and the matching `web.environment` values in the production
-Compose file to the real public origins before building. Rebuild the web image
-after any change to those public URLs; restarting a previously built image
-cannot change the browser bundle.
+   ```bash
+   docker pull alpine:3.20
+   ```
 
-What production mode enforces automatically:
+6. Build and start.
 
-- `ENVIRONMENT=production` → FastAPI hides `/docs` & `/openapi.json` and the
-  container refuses to boot on placeholder secrets (`python -m scripts.verify_config`).
-- Non-root app users in both images (`appuser` / `node`).
-- API served by uvicorn workers behind a Caddy reverse proxy that terminates TLS;
-  the API, database, Redis and Keycloak never publish host ports.
-- Lab instances run with per-instance CPU / memory / pid caps
-  (`LAB_CPU_LIMIT`, `LAB_MEMORY_LIMIT_MB`, `LAB_PIDS_LIMIT`).
+   ```bash
+   docker compose up -d --build --wait
+   ```
+
+7. Load the challenge catalogue.
+
+   ```bash
+   docker compose run --rm migrate cyberlab seed
+   ```
+
+8. [Create the first administrator](#create-the-first-administrator).
+
+What happens at the start, in this order:
+
+| Service | Does | Stops everything if |
+| --- | --- | --- |
+| `migrate` | Checks the settings, then brings the database to the latest version | A secret is missing, short or a placeholder, or a migration fails |
+| `database-role` | Sets up the restricted account `cyberlab_app` ([database](database.md#accounts)) | The password is missing |
+| `api`, `worker` | Start with that account | – |
+| `web`, `caddy` | Start when the API is healthy | – |
+
+Only Caddy publishes ports. The programs run without root rights, with a read-only file system and without Linux capabilities. `/docs`, `/openapi.json` and `/metrics` are not reachable from outside.
 
 ### Create the first administrator
 
 Production imports `deploy/keycloak/realm-production.json`, which has no
 accounts. The `api` client takes its secret from `OIDC_CLIENT_SECRET` in `.env`.
-After step 3, open a shell in the Keycloak container:
+Open a shell in the Keycloak container:
 
 ```bash
 docker compose exec keycloak bash
@@ -91,15 +90,125 @@ The administrator must choose a new password at the first sign-in.
 > public secret. Create your own administrator, then delete those accounts and
 > regenerate the client secret.
 
-### Keycloak in production
+### Keycloak
 
-Keycloak runs in `start` mode with forwarded proxy headers and a strict public
-hostname behind Caddy. Replace every example hostname in
-`deploy/compose.prod.yml`, `deploy/caddy/Caddyfile`,
-`deploy/keycloak/realm-production.json`, and the relevant
-production `.env` values before deployment. Configure the public API, frontend
-and Keycloak URLs consistently; changing `.env` alone does not change the
-hardcoded production Compose or Caddy hostnames.
+- Keycloak runs in `start` mode behind Caddy with a strict public host name.
+- Keycloak reads the realm file only when the realm does not exist yet. On an installation from before 2026-12-24, set these by hand in the administration page: **Realm settings, Login, Require SSL: External requests** and **Security defenses, Brute force detection: on**.
+- The sign-in pages use the theme in `deploy/keycloak/themes/cyberlab`. Keycloak keeps themes in memory, so restart it after a change.
+- Version 26.1 is pinned. A newer version changes the Keycloak database for good. See O12 in [open decisions](open-decisions.md).
+
+## Upgrade
+
+1. Make a [backup](#backup-and-restore).
+2. Get the new version of the repository and read its notes.
+3. Choose a name for the new images, so that the old ones stay available: set `CYBERLAB_VERSION` in `.env`, for example to the date.
+4. Start it.
+
+   ```bash
+   docker compose up -d --build --remove-orphans --wait
+   ```
+
+### Upgrade from the Python version
+
+This applies once, to an installation from before 2026-12-24.
+
+1. The database must be at Alembic revision `b7a91c2e5f60`, the last one of the Python version. Run `alembic upgrade head` with the old version if it is not. The new version refuses any other state and changes nothing.
+2. Make a backup with the old version.
+3. Update `.env`:
+
+   | Setting | Change |
+   | --- | --- |
+   | `APP_DB_PASSWORD` | New and required in production |
+   | `GF_SECURITY_ADMIN_PASSWORD` | New, required for Grafana |
+   | `APP_SECRET` | Keep it. Research pseudonyms are made with it. Production needs at least 32 characters |
+   | `RUST_CORE_*`, `SECURITY_CORE_*`, `CELERY_*`, `DEBUG`, `WEB_CLIENT_ID`, `LABS_NETWORK_NAME`, `GNN_MODEL_PATH` | Remove. Nothing reads them |
+
+4. In production, give the research folder to the new user: `sudo chown -R 10001:10001 data/research`.
+5. Start with `--remove-orphans` as above. This removes the containers of the Python API, Celery and the old controllers.
+6. Everybody signs in again, because the cookies have new names.
+
+In development the exports of the Python version stay in `data/research`; the new version uses the Docker volume `research_data`.
+
+### Roll back
+
+The migrations only add to the schema, so the previous images keep working with the new database.
+
+1. Set `CYBERLAB_VERSION` back to the previous name and run `docker compose up -d --no-build`.
+2. Restore the backup only if the data itself is damaged. Everything after the backup is lost then.
+
+To go back to the Python version, check out its commit and start it with its own `.env`. One limit: migration `0004` lets a VPN address be used again, which the old unique index did not allow.
+
+## Watch it
+
+| What | Where |
+| --- | --- |
+| Logs | `docker compose logs -f api worker`. One JSON line for each request with ID, method, route, status and time. The same ID is in the `x-request-id` header of the answer. Tokens and flags are never logged |
+| Alive | `GET /api/v1/health` |
+| Ready | `GET /api/v1/health/db` checks the database |
+| Labs | `GET /api/v1/health/lab` checks the provider |
+| Metrics | `GET /metrics` on the API, inside the Docker network only: requests, times, active requests, labs by state, failed starts |
+| Sensitive actions | Table `audit_logs`, shown under **Audit log** in the administration |
+
+Prometheus and Grafana are optional. Add `deploy/compose.monitoring.yml` to `COMPOSE_FILE` in `.env`:
+
+```bash
+docker compose up -d prometheus grafana
+```
+
+They listen on the host only, on ports 9090 and 3001. From elsewhere, use an SSH tunnel.
+
+## Backup and restore
+
+A backup holds both databases (platform and Keycloak), the settings with their secrets, the catalogue and the research exports. Labs are disposable and not included.
+
+```bash
+./deploy/backup/backup.sh
+```
+
+The archive is in `deploy/backup/archives/<time>/`, readable only for its owner. Copy it to another place and encrypt it there; that and the rotation are the job of the operator. At most the time between two backups can be lost.
+
+To restore, stop everything that writes, then name the archive:
+
+```bash
+docker compose stop api worker keycloak
+```
+
+```bash
+./deploy/backup/restore.sh deploy/backup/archives/<time>/ --with-accounts
+```
+
+```bash
+docker compose up -d --build
+```
+
+`--with-accounts` also replaces the Keycloak database with its accounts and passwords. A new server needs it. Without it, only the platform data and the settings come back.
+
+Try a restore on another computer before you need one.
+
+## Check before opening it to students
+
+| Control | How it is enforced |
+| --- | --- |
+| Each lab has its own network without a route out, and publishes no port | Docker provider and gate; `crates/gates/tests/docker.rs` |
+| Memory, processor and process limits | Same |
+| Labs end on time | Sweep of the worker every minute |
+| Only hashes of flags are stored; a lab flag works only for its own running lab | `crates/store/src/submissions.rs`, contract tests |
+| Only the gate has the Docker socket | `deploy/compose.yml` |
+| No development accounts, placeholders or localhost addresses in production | `cyberlab verify-config`, `tests/check-layout.sh` |
+
+The operator checks: a firewall that opens only 80 and 443 (and the WireGuard port if used), updates of the host, off-site backups, and a real sign-in as a student.
+
+## Optional parts
+
+### WireGuard
+
+The gate changes peers of an interface that already exists. It does not create keys, routes or firewall rules. Set the four `WIREGUARD_` values in `.env`, then:
+
+```bash
+docker compose --profile wireguard up -d
+```
+
+Peers must reach the lab networks and nothing else; that is a rule of the host firewall.
 
 ### Proxmox template preparation (operator action, staging only)
 
@@ -145,22 +254,21 @@ regenerate its Cloud-Init drive, and rerun Cloud-Init only on that disposable
 VM before considering manual template conversion. Never retry the builder
 against an existing VMID.
 
-After a successful build, set `LAB_IMAGE` to the new template VMID in the API
-configuration and run the read-only `scripts.proxmox_check` readiness check.
+After a successful build, set `LAB_IMAGE` to the new template VMID in `.env`
+and run the read-only check `docker compose run --rm api cyberlab proxmox check`.
 Only after the intended bridge, API token permissions and guest isolation are
-verified should an operator opt into `scripts.proxmox_smoke --run`; that test
-creates and then attempts to remove one owned disposable clone. Never run the
-live smoke test as part of the normal Python unit suite.
+verified should an operator run `docker compose run --rm api cyberlab proxmox smoke`.
+That test creates one disposable clone and then attempts to remove it.
 
 ### Proxmox endpoint accessible only over IPv6
 
 If a Proxmox hostname works with `curl -6` but hangs with `curl -4`, the API
 container may be selecting an unusable IPv4 route. CyberLab normally uses the
-default dual-stack-capable HTTPX behavior and an IPv4 Compose bridge. The
+default dual-stack behavior and an IPv4 Compose bridge. The
 optional `deploy/compose.proxmox-ipv6.yml` overlay adds a separate IPv6 bridge
 to only the API and worker, preserving the default IPv4 inter-service network
 and DNS aliases. It also sets `PROXMOX_FORCE_IPV6=true` on those two services.
-Both are required: enabling an IPv6 network alone does not force HTTPX
+Both are required: enabling an IPv6 network alone does not force the client
 away from a broken IPv4 address. TLS verification remains controlled by
 `PROXMOX_VERIFY_SSL`, and must remain enabled in production.
 
@@ -231,8 +339,8 @@ ranges, other networks or existing routes before widening access):
    `10.210.0.1` and DHCP pool `10.210.0.100`–`10.210.0.199`. Keep it
    isolated, with SNAT/public routing disabled for the initial test.
 4. The operator applied the cluster-wide SDN configuration. A read-only
-   readiness check and one isolated `scripts.proxmox_smoke --run` were
-   successful using temporary `PROXMOX_SDN_VNET=clabnet1` overrides. To opt
+   readiness check and one isolated `proxmox smoke` were
+   successful (with the earlier Python tool) using temporary `PROXMOX_SDN_VNET=clabnet1` overrides. To opt
    in persistently, set `PROXMOX_SDN_VNET=clabnet1` in the API and worker
    environment after reviewing the rollout and restart plan.
 
@@ -260,7 +368,7 @@ VPN routing policy. In particular, separate L2 VNets do **not** by themselves
 prevent routing between their IP subnets on the Proxmox host.
 
 When a pool is configured, a PostgreSQL transaction-scoped advisory lock
-serializes reservations by user across API workers. The network name stored
+serializes reservations by user across all processes. The network name stored
 with the lab is the chosen VNet, which the Proxmox provider verifies against
 the allowed pool and live applied SDN bridges before cloning. Both queued and
 synchronous launches reserve a network before committing their lab record;
@@ -268,7 +376,7 @@ subsequent labs for the same user reuse the reserved VNet. The allocator
 persists reservations in `proxmox_sdn_leases`, a separate table with **no user
 foreign-key cascade**. First use also backfills matching historical lab
 assignments before reserving a new VNet. This ledger survives removal of lab
-history and user accounts. Apply Alembic migrations before enabling the pool.
+history and user accounts. Apply the migrations before enabling the pool.
 The allocator **never automatically reuses a leased VNet**, including after
 failed, expired or terminated labs, because stopped or orphaned VMs may still
 exist. Exhaustion fails closed instead of reassigning another student's
@@ -281,61 +389,20 @@ Proxmox block stays in effect until end-to-end enforcement and negative
 cross-student connectivity tests pass. Do not modify `vmbr0` or enable SNAT to
 get connectivity without a reviewed access policy.
 
-The read-only `scripts.proxmox_check` validates every configured pool VNet,
+The read-only `cyberlab proxmox check` validates every configured pool VNet,
 including its distinct RFC1918 IPv4 subnet, DHCP range, disabled SNAT and
 `SDN.Use` ACL. The provider also checks all pool-member subnets at VM launch,
 refusing the clone if a member becomes invalid or overlaps another subnet
 since the readiness check. This is a configuration safeguard, not proof of
 firewall or VPN isolation. For a one-VM disposable test on an approved pool
 VNet, after verifying the operator-created VNet and explicit VM cleanup
-authority, run from `legacy/api`:
+authority, run:
 
 ```bash
-uv run python -m scripts.proxmox_smoke --run --vnet clab001
+docker compose run --rm api cyberlab proxmox smoke --vnet clab001
 ```
 
 In pool mode the
 smoke test refuses to clone without `--vnet` and never falls back to `vmbr0`
 or the shared staging bridge. This remains a provisioning test only; it does
 not establish student-to-student or WireGuard access isolation.
-
-## Observability (PRD §47)
-
-- Every request logs one JSON line (request id, method, path, status, duration).
-- `GET /metrics` (root, Prometheus text) exposes HTTP counters/histograms and
-  per-status lab instance gauges. Enable the bundled stack with:
-
-  ```bash
-  COMPOSE_FILE=deploy/compose.yml:deploy/compose.prod.yml:deploy/compose.monitoring.yml \
-    docker compose up -d prometheus grafana
-  ```
-
-- Audit events (PRD §48) are recorded in the `audit_logs` table and viewable in
-  the admin UI.
-
-## Backups & disaster recovery (PRD §51–52)
-
-What to back up: PostgreSQL (`cyberlab` + `keycloak`), configuration, challenge
-definitions, and research artifacts. Lab instances are disposable — never back up
-containers/VMs.
-
-RPO/RTO (default, single-host): backups run on the host schedule; with an
-off-host archives copy the expected RPO is one backup interval and RTO is the
-time to `restore.sh` + `up -d --build` (~minutes).
-
-```bash
-./deploy/backup/backup.sh                                # writes deploy/backup/archives/<timestamp>/
-./deploy/backup/restore.sh deploy/backup/archives/<ts>/  # restores cyberlab DB + config
-```
-
-Scheduled off-host copies (e.g. `rsync`/`restic` to a remote encrypted target)
-are the operator's responsibility; rotate archives off-box.
-
-## Range hardening checklist (PRD §75–78 / §50)
-
-- ⬜ Per-user isolated bridge network per lab (enforced; no host ports published).
-- ⬜ Lab CPU/mem/pids limits enforced by the Docker provider.
-- ⬜ Expiration enforced both lazily (read-path) and by the background sweep task.
-- ⬜ Per-session flags only ever stored hashed; submissions validate against the
-      live session (ownership, running, not-expired).
-- ⬜ API is the only holder of the Docker socket; production exposes no lab ports.

@@ -1,6 +1,6 @@
 # System context
 
-Source: [PRD](source/IIC_CyberLab_Proposal_PRD.md) sections 1 to 9 and 12, and the role list in `legacy/api/app/core/permissions.py`. This page is a summary for newcomers, not new policy. Gaps are in [open decisions](open-decisions.md).
+Source: [PRD](source/IIC_CyberLab_Proposal_PRD.md) sections 1 to 9 and 12, and the role list in `crates/domain/src/permissions.rs`. This page is a summary for newcomers, not new policy. Gaps are in [open decisions](open-decisions.md).
 
 ## Purpose
 
@@ -37,6 +37,6 @@ Roles come from Keycloak. Permissions are derived from roles on the server.
 
 | Inside | Outside |
 | --- | --- |
-| Website, API, worker, controllers, database schema, challenge catalogue | Keycloak itself, the Proxmox cluster, the WireGuard host interface, DNS and TLS certificates |
+| Website, API, worker, gates, database schema, challenge catalogue | Keycloak itself, the Proxmox cluster, the WireGuard host interface, DNS and TLS certificates |
 
 Labs are treated as untrusted and disposable (PRD sections 1 and 12). They are never backed up.

@@ -1,0 +1,26 @@
+[package]
+name = "cyberlab-store"
+description = "PostgreSQL access: migrations, queries and transactions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cyberlab-common.workspace = true
+cyberlab-domain.workspace = true
+chrono.workspace = true
+deadpool-postgres.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tokio-postgres.workspace = true
+tracing.workspace = true
+utoipa.workspace = true
+uuid.workspace = true

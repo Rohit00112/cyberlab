@@ -1,23 +1,31 @@
 name: cyberlab
 
+# Development stack: docker compose up
+# The programs read their settings from ../.env; the addresses inside the stack are set here.
+x-platform: &platform
+  build:
+    context: ..
+    dockerfile: deploy/docker/rust.Dockerfile
+    target: platform
+  image: cyberlab-platform:dev
+  env_file: ../.env
+
 services:
-  security-core:
+  # The only service that reaches the Docker engine. It lets through the few requests that labs need.
+  docker-gate:
     build:
       context: ..
       dockerfile: deploy/docker/rust.Dockerfile
-    environment:
-      RUST_CORE_SHARED_TOKEN: ${RUST_CORE_SHARED_TOKEN:?Set a 32+ character Rust core token in .env}
-      SECURITY_CORE_DATABASE_URL: postgres://cyberlab:cyberlab@postgres:5432/cyberlab
-      SECURITY_CORE_WRITE_DATABASE_URL: postgres://cyberlab:cyberlab@postgres:5432/cyberlab
-    depends_on:
-      postgres:
-        condition: service_healthy
+      target: docker-gate
+    image: cyberlab-docker-gate:dev
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - docker_control:/run/cyberlab-docker-control
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8081/ready"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
 
   postgres:
     image: postgres:16-alpine
@@ -34,7 +42,7 @@ services:
       timeout: 3s
       retries: 10
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
 
   redis:
     image: redis:7-alpine
@@ -47,7 +55,7 @@ services:
       timeout: 3s
       retries: 10
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.1
@@ -80,76 +88,71 @@ services:
       retries: 20
       start_period: 30s
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
-  api:
-    build:
-      context: ../legacy/api
-      target: dev
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
-    env_file: ../.env
+  # Brings the database to the latest version and loads the catalogue. It can run again at any time.
+  migrate:
+    <<: *platform
+    command: ["sh", "-c", "cyberlab migrate && cyberlab seed"]
     environment:
-      DATABASE_URL: postgresql+asyncpg://cyberlab:cyberlab@postgres:5432/cyberlab
-      REDIS_URL: redis://redis:6379/0
-      OIDC_ISSUER_URL: http://localhost:8080/realms/cyberlab
-      OIDC_WELL_KNOWN_URL: http://keycloak:8080/realms/cyberlab/.well-known/openid-configuration
-      OIDC_CLIENT_ID: api
-      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-dev-secret-change-me}
-      RUST_CORE_URL: http://security-core:8081
-      RUST_CORE_SHARED_TOKEN: ${RUST_CORE_SHARED_TOKEN:?Set a 32+ character Rust core token in .env}
+      DATABASE_URL: postgresql://cyberlab:cyberlab@postgres:5432/cyberlab
+      CYBERLAB_CHALLENGES_DIR: /challenges
     volumes:
-      - ../legacy/api:/app
-      - /app/.venv
-      # Docker socket for lab orchestration (Phase 2+). Scoped and read-mostly:
-      - /var/run/docker.sock:/var/run/docker.sock
-      # Pseudonymized research dataset artifacts (Phase 6), persisted across restarts:
-      - ../data/research:/app/data/research
-      # Challenge catalogue for scripts.seed_challenges:
       - ../challenges:/challenges:ro
     depends_on:
       postgres:
         condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *platform
+    command: ["cyberlab-api"]
+    environment: &addresses
+      DATABASE_URL: postgresql://cyberlab:cyberlab@postgres:5432/cyberlab
+      REDIS_URL: redis://redis:6379/0
+      OIDC_ISSUER_URL: http://localhost:8080/realms/cyberlab
+      OIDC_WELL_KNOWN_URL: http://keycloak:8080/realms/cyberlab/.well-known/openid-configuration
+      LAB_DOCKER_SOCKET: /run/cyberlab-docker-control/docker.sock
+      RESEARCH_DATA_DIR: /app/data/research
+    volumes: &data
+      - docker_control:/run/cyberlab-docker-control
+      - research_data:/app/data/research
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       keycloak:
         condition: service_healthy
-      security-core:
+      docker-gate:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8000/api/v1/health/db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
 
-  celery-worker:
-    build:
-      context: ../legacy/api
-      target: dev
-    command: ["celery", "-A", "app.worker:celery_app", "worker", "--beat", "--loglevel=info"]
-    env_file: ../.env
-    environment:
-      DATABASE_URL: postgresql+asyncpg://cyberlab:cyberlab@postgres:5432/cyberlab
-      REDIS_URL: redis://redis:6379/0
-      CELERY_BROKER_URL: redis://redis:6379/0
-      CELERY_RESULT_BACKEND: redis://redis:6379/0
-      RUST_CORE_URL: http://security-core:8081
-      RUST_CORE_SHARED_TOKEN: ${RUST_CORE_SHARED_TOKEN:?Set a 32+ character Rust core token in .env}
-    volumes:
-      - ../legacy/api:/app
-      - /app/.venv
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ../data/research:/app/data/research
+  # Starts and stops labs, ends expired ones and moves competitions along. Run one or more.
+  worker:
+    <<: *platform
+    command: ["cyberlab-worker"]
+    environment: *addresses
+    volumes: *data
     depends_on:
-      postgres:
+      migrate:
+        condition: service_completed_successfully
+      docker-gate:
         condition: service_healthy
-      redis:
-        condition: service_healthy
-
-      security-core:
-        condition: service_healthy
+    restart: unless-stopped
 
   web:
     build:
       context: ../web
       target: dev
-    command: ["pnpm", "dev"]
     environment:
       NEXT_PUBLIC_API_BASE: http://localhost:8000/api/v1
       NEXT_PUBLIC_KEYCLOAK_ISSUER: http://localhost:8080/realms/cyberlab
@@ -157,17 +160,24 @@ services:
       NEXT_PUBLIC_WEB_ORIGIN: http://localhost:3000
       KEYCLOAK_INTERNAL_ISSUER: http://keycloak:8080/realms/cyberlab
       API_INTERNAL_BASE: http://api:8000/api/v1
-      CI: "true"
-      NPM_CONFIG_CONFIRM_MODULES_PURGE: "false"
+    # The packages come from the image. After a change of package.json: docker compose up -d --build -V web
     volumes:
       - ../web:/app
       - /app/node_modules
+      - /app/.next
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/auth/error').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 60s
+      retries: 6
+      start_period: 90s
     depends_on:
       - api
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
 
 volumes:
   pgdata:
   redisdata:
-  web_node_modules:
+  docker_control:
+  research_data:

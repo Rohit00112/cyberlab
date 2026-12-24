@@ -1,0 +1,27 @@
+[package]
+name = "cyberlab-gates"
+description = "The two small programs that hold host privileges: the Docker gate and the WireGuard gate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cyberlab-domain.workspace = true
+bytes.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+subtle.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+cyberlab-common.workspace = true
+cyberlab-labs.workspace = true
+cyberlab-store.workspace = true

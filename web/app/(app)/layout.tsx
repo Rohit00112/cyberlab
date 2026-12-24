@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
+import { AppShell } from "@/components/shell/app-shell";
 
-import { AppShell } from "@/components/app-shell";
-
-export default function AppLayout({ children }: { children: ReactNode }) {
+export default function SignedInLayout({ children }: { children: ReactNode }) {
   return <AppShell>{children}</AppShell>;
 }

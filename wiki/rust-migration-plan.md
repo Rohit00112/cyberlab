@@ -1,10 +1,10 @@
 # Rust migration plan
 
-> **Status 2026-12-23.** P0 (clean structure) is in progress on branch `p0-clean-structure`. Next: P1, the Rust front door.
+> **Status 2026-12-24.** Finished. All phases were carried out in one migration; see the [implementation plan](../IMPLEMENTATION_PLAN.md) and the [migration report](migration-report.md). The tables below stay as the dated record of P0 and name folders that no longer exist.
 
 Source: the [approved design](../docs/superpowers/specs/2026-12-23-rust-backend-design.md). This page tracks progress. The design holds the reasons, contracts and rules.
 
-## What is real today
+## What was real on 2026-12-23
 
 | Area | State | Evidence |
 | --- | --- | --- |

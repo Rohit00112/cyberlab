@@ -19,7 +19,7 @@ cat > "$tmp/bin/docker" <<'STUB'
 for last; do :; done
 case "$*" in
   *pg_dump*) echo "dump of $last" ;;
-  *pg_restore*) [ "$(cat)" = "dump of cyberlab" ] || { echo "pg_restore: no archive on stdin" >&2; exit 1; } ;;
+  *pg_restore*) [ "$(cat)" = "dump of $last" ] || { echo "pg_restore: no archive on stdin" >&2; exit 1; } ;;
   *) echo "unexpected docker call: $*" >&2; exit 1 ;;
 esac
 STUB
@@ -27,13 +27,13 @@ chmod +x "$tmp/bin/docker"
 export PATH="$tmp/bin:$PATH"
 
 new_root() { # path
-  mkdir -p "$1/deploy/caddy" "$1/deploy/keycloak" "$1/challenges" "$1/research"
+  mkdir -p "$1/deploy/caddy" "$1/deploy/keycloak" "$1/challenges" "$1/research" "$1/data/research"
   cp -R "$repo/deploy/backup" "$1/deploy/backup"
   rm -rf "$1/deploy/backup/archives"
   echo secret > "$1/.env"
   touch "$1/deploy/compose.yml" "$1/deploy/compose.prod.yml" "$1/deploy/keycloak/realm-export.json" \
     "$1/deploy/keycloak/realm-production.json" \
-    "$1/deploy/caddy/Caddyfile" "$1/challenges/a.yaml" "$1/research/train.py"
+    "$1/deploy/caddy/Caddyfile" "$1/challenges/a.yaml" "$1/research/train.py" "$1/data/research/export.json"
 }
 
 # Backup contains every configuration path, also when started from elsewhere.
@@ -55,10 +55,13 @@ broken="$tmp/broken"; new_root "$broken"; rm -r "$broken/deploy/caddy"
 refute "backup fails when deploy/caddy is missing" bash "$broken/deploy/backup/backup.sh"
 
 # A new archive restores completely.
-rm -f "$root/.env" "$root/deploy/caddy/Caddyfile"
+rm -f "$root/.env" "$root/deploy/caddy/Caddyfile" "$root/data/research/export.json"
 check "restore succeeds" bash "$root/deploy/backup/restore.sh" "$archive" < /dev/null
 check "restore brings back .env" test -f "$root/.env"
 check "restore brings back the Caddyfile" test -f "$root/deploy/caddy/Caddyfile"
+check "restore brings back research files" test -f "$root/data/research/export.json"
+check "restore with accounts succeeds" bash "$root/deploy/backup/restore.sh" "$archive" --with-accounts < /dev/null
+refute "restore refuses an unknown option" bash "$root/deploy/backup/restore.sh" "$archive" --all < /dev/null
 
 # An archive from before the move restores only what still applies.
 old="$tmp/old-source"; mkdir -p "$old/infrastructure/caddy" "$old/challenges" "$tmp/old-archive"
