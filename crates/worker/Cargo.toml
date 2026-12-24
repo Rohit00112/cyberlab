@@ -1,0 +1,19 @@
+[package]
+name = "cyberlab-worker"
+description = "Background work: queued labs, expiry, competition phases, VPN routes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cyberlab-common.workspace = true
+cyberlab-domain.workspace = true
+cyberlab-labs.workspace = true
+cyberlab-store.workspace = true
+tokio.workspace = true
+tracing.workspace = true

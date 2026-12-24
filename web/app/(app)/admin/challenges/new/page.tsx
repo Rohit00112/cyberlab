@@ -1,32 +1,13 @@
-import { redirect } from "next/navigation";
-import Link from "next/link";
+import type { Metadata } from "next";
+import { NewChallenge } from "@/features/manage/challenges";
+import { Guard } from "@/lib/auth/session";
 
-import { ChallengeForm } from "@/components/admin/challenge-form";
-import { buttonVariants } from "@/components/ui/button";
-import { canServerUser, serverSessionUser } from "@/lib/api-server";
+export const metadata: Metadata = { title: "New challenge" };
 
-export const dynamic = "force-dynamic";
-
-export default async function NewChallengePage() {
-  const user = await serverSessionUser();
-  if (!user) redirect("/auth/login");
-  if (!canServerUser(user, "challenge.edit") && !canServerUser(user, "challenge.create")) {
-    redirect("/dashboard");
-  }
-
+export default function Page() {
   return (
-    <>
-            <div className="contents">
-        <div className="flex items-center gap-3">
-          <Link href="/admin/challenges" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            ← Back
-          </Link>
-          <h1 className="text-2xl font-semibold">New challenge</h1>
-        </div>
-        <div className="mt-6">
-          <ChallengeForm mode="create" />
-        </div>
-      </div>
-    </>
+    <Guard need="challenge.create">
+      <NewChallenge />
+    </Guard>
   );
 }

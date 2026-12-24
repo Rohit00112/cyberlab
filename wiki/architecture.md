@@ -1,95 +1,74 @@
-# Architecture Overview
+# Architecture
 
-Source: the code on 2026-12-23 and the MVP design decisions. This page describes what runs today, not the target. The target is in the [approved design](../docs/superpowers/specs/2026-12-23-rust-backend-design.md). Gaps are in [open decisions](open-decisions.md).
+Source: the code on 2026-12-24 and [PROJECT_SPEC](../PROJECT_SPEC.md) sections 6 to 15, which hold the full rules and reasons. This page is the map: which part does what, and where to look. Gaps are in [open decisions](open-decisions.md).
 
-## What runs today
-
-| Part | Technology | Source |
-| --- | --- | --- |
-| Website | Next.js | `web/` |
-| Public API | Python, FastAPI | `legacy/api/` |
-| Background jobs | Python, Celery | `legacy/api/app/tasks/` |
-| Internal security core | Rust, Axum. Called only by the Python API and worker | `crates/security-core/` |
-| Docker and WireGuard controllers, production only | Python | `legacy/docker-controller/`, `legacy/wireguard-controller/` |
-| Data and identity | PostgreSQL, Redis, Keycloak | `deploy/` |
-
-## Folders
-
-| Folder | Holds |
-| --- | --- |
-| `crates/` | Rust workspace |
-| `legacy/` | Python that Rust replaces area by area |
-| `web/` | Website |
-| `challenges/` | Challenge catalogue in YAML |
-| `research/` | Offline training scripts, never imported by the application |
-| `deploy/` | Compose files, Dockerfile and service configuration |
-| `tests/` | Checks for the repository layout and the backup scripts |
-| `wiki/`, `docs/superpowers/` | Documentation; working designs and plans |
-
-## Logical layers (MVP)
+## What runs
 
 ```text
-Web Platform (Next.js)  ─┐
-Application API (FastAPI) ┼── PostgreSQL + Redis + Keycloak
-Cyber Range (Docker)     ─┘        (LabProvider abstraction → Proxmox in Phase 2)
+Browser ─ Caddy ─┬─ web (Next.js)
+                 └─ cyberlab-api ─── PostgreSQL ─── cyberlab-worker ─── docker-gate ─── Docker
+                         │                                 ├─────────── Proxmox / libvirt
+                         └─ Redis (rate limits)            └─────────── wireguard-gate ─ wg
 ```
 
-## Key decisions
+| Program | Does | Source |
+| --- | --- | --- |
+| `cyberlab-api` | Every request: checks the token, the permission and the input, runs one transaction, answers. Live events | `crates/api/` |
+| `cyberlab-worker` | Starts and stops labs, ends expired ones, moves competitions on, recovers stuck jobs, repairs VPN peers | `crates/worker/` |
+| `cyberlab-docker-gate` | The only program with the Docker socket. Passes on only exact, expected requests | `crates/gates/` |
+| `cyberlab-wireguard-gate` | The only program that may change `wg0`. Optional | `crates/gates/` |
+| `cyberlab` | Migrations, catalogue, configuration check, API description, Proxmox check | `crates/cli/` |
+| `web` | Screens and the sign-in cookie. Decides nothing | `web/` |
 
-1. **Modular monorepo.** The original folders (`apps`, `infrastructure`) were replaced.
-   **Decided 2026-12-23:** the layout is the folder table above.
-2. **Identity** — Keycloak realm `cyberlab`. The web app uses the `web` (public, auth code + PKCE)
-   client. The API validates JWTs with the `api` (confidential) client via OIDC discovery + JWKS.
-   Users are upserted locally (keyed by Keycloak `sub`) so DB foreign keys work.
-3. **Lab isolation** — Docker containers attached to a dedicated internal bridge network with
-   resource limits. The API is the only holder of the Docker socket; students never reach
-   infrastructure directly. `LabProvider` interface keeps business logic decoupled from the
-   infrastructure backend (Proxmox later).
-4. **Server-side enforcement** — flags are hashed server-side, scoring and expiry are enforced by
-   the API, and all authorization is checked per-request from JWT claims — never from the client.
-5. **Flags stored as salted SHA-256 hashes** (pragmatic for static flags; see PRD §19). Lab
-   challenges augment this with **per-session flags**: each container is launched with a fresh
-   `IIC{lab-<hex>}` written to its filesystem (`/flag.txt`), only its hash persists in
-   `lab_instances.flag_hash`, and submissions can bind to a `lab_id` to validate against that
-   live session (ownership + running + not-expired checks, PRD §19/§80).
-6. **Development** — Docker Compose (postgres, redis, keycloak, api hot-reload, web `next dev`).
-   Production build uses `standalone` output + `python:3.13-slim` multi-stage images.
-7. **Challenge catalogue as data** — seeds live in `challenges/*.yaml` (per category) and are
-   loaded idempotently by slug via `legacy/api/scripts/seed_challenges.py`. Only flag hashes are
-   stored; YAML plaintext is dev-only.
-8. **Adaptive surfaces** — recommendations (`/recommendations/challenges`), learning paths
-   (sequential unlock), and difficulty analytics feed the student-facing UI (dashboard, `/skills`,
-   `/paths`, `/analytics`).
-9. **Research platform data governance** — researchers never touch the live database or raw
-   identities. `GET /research/datasets` builds **pseudonymized** exports on demand: identities are
-   replaced with HMAC-SHA256–derived `participant_id`s (keyed by app secret), PII fields are
-   stripped, and every export is a **snapshot** that auto-expires (`research_dataset_expiry_days`,
-   default 30). Exports are JSON/CSV artifacts on a volume under `data/research`. Recommendation
-   impressions are logged to `recommendation_logs` (deduped per user/challenge/day) so researchers
-   can measure recommendation quality offline.
-10. **Experiments never run in the app** — the API only records an **experiment registry**
-    (`ResearchExperiment`: name, model ref, params, metrics, status) and serves a live-readable
-    **knowledge graph** (`/research/graph`). ML/GNN training happens fully offline in
-    `research/` against exported datasets (`build_graph.py` → `features.py` →
-    `train_gnn.py`), so researchers iterate without optional deps baked into the platform.
-11. **Datasets are delete/expire-visible** — expired downloads return 410 Gone; deletion audits
-    `research.dataset.download`/delete and is restricted to dataset owners or `user.manage`.
-12. **Production posture** — a production compose profile layers Caddy TLS in front of a
-    worker uvicorn API + standalone Next build; only Caddy publishes ports. Containers run
-    non-root; `/docs`/`/openapi.json` are disabled and an entrypoint guard
-    (`scripts/verify_config.py`) refuses placeholder secrets when `ENVIRONMENT=production`.
-    Observability is dependency-light: JSON request logs with request ids plus a
-    Prometheus-text `/metrics` (PRD §47). Backups cover DB + config + challenge definitions
-    (PRD §51); lab instances stay disposable.
-13. **Lab resource limits + expiry sweep** — every lab container runs under CPU/memory/pid caps
-    enforced in the Docker provider, and expiry is enforced by a background maintenance task in
-    addition to the lazy read-path (PRD §18/§44). Extended in Phase 7 to Proxmox VMs.
+The API and the worker share one library stack in two processes. Waiting for a hypervisor blocks only the request that asked for it.
 
-## Deviations from PRD recommendations (MVP record; Celery and Proxmox were added later)
+## Borders
 
-| Area | PRD | MVP choice | Why |
-|---|---|---|---|
-| Lab orchestration | dedicated service | module within API (`app/labs`) | single-instance compose; extracted later |
-| Task queue | Celery | async tasks + Redis state | dependency reduction until volume demands it |
-| Proxmox | primary VM backend | Docker only | no VM infrastructure in dev; adapter-first |
-| Recommendation engine | in-app GNN models | rule-based + offline research scripts | PRD §72 wants a research track; live model serving deferred (see decision 10) |
+| Crate | Owns | Never does |
+| --- | --- | --- |
+| `domain` | Rules: scoring, flags, permissions, states, badges, recommendations, pseudonyms, validation | Input or output of any kind |
+| `store` | SQL, locks, transactions with their audit entry, migrations | Calls to Docker or Proxmox |
+| `labs` | The `LabProvider` interface with Docker, Proxmox, libvirt and a fake for tests; the VPN client | HTTP answers |
+| `api` | Routes, tokens, limits, live events, metrics, API description | Rules of its own |
+| `common` | Settings, logs, configuration check | – |
+
+`Cargo.toml` of each crate enforces this: `domain` cannot name `store`, because it does not depend on it.
+
+## How a lab starts
+
+1. The API checks the permission, the limit of active labs and the challenge. In one transaction it writes the lab and its audit entry. With `?sync=false` it also writes a job and answers 202.
+2. The worker looks for waiting jobs every second and takes one with `FOR UPDATE SKIP LOCKED`, so two workers never take the same one. Without `?sync=false` the API does the next steps itself and answers 201.
+3. The provider creates an isolated network and a machine with limits, and writes a new flag into it. No transaction is open meanwhile.
+4. The lab is saved as running with the hash of the flag. The website sees the change through `GET /labs/{id}/events`.
+5. When the time is over, the sweep of the worker stops the machine. It runs every minute.
+
+If a program dies in step 3, the sweep marks the lab as failed after `LAB_PROVISIONING_TIMEOUT_MINUTES`, and the student can start again.
+
+## How sign-in works
+
+1. The website sends the browser to Keycloak with a PKCE challenge.
+2. `web/app/auth/callback` exchanges the code. The refresh token goes into the `HttpOnly` cookie `cyberlab_refresh`.
+3. The page asks `/auth/session` for an access token and keeps it in memory only.
+4. The API checks the signature, issuer and expiry of the token on each request, refuses suspended users, and derives the permissions from the roles.
+5. Signing out also ends the session in Keycloak.
+
+## Decisions
+
+The decisions AD-01 to AD-14, with reasons, are in [PROJECT_SPEC section 21](../PROJECT_SPEC.md#21-decisions-and-reasons). These older ones still hold:
+
+| Topic | Decision |
+| --- | --- |
+| Flags | Only SHA-256 hashes are stored. A lab has its own random flag, valid for that lab only |
+| Catalogue | Challenges are YAML files in `challenges/`, loaded by slug. Loading again changes nothing |
+| Research data | Researchers never reach the live database. Exports replace people with a keyed hash and expire |
+| Models | The platform never trains or runs a neural network. `research/` works offline on exports |
+| Labs | Untrusted and disposable. They are never backed up and publish no port |
+
+## Where to look
+
+| Question | Page |
+| --- | --- |
+| Tables, migrations, accounts of the database | [Database](database.md) |
+| Screens, colours, parts | [Design](design.md) |
+| Which test proves what | [Testing](testing.md) |
+| Install, upgrade, back up | [Operations](operations.md) |

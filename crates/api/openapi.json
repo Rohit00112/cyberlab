@@ -1,0 +1,7684 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "IIC CyberLab API",
+    "description": "Errors have the form `{\"detail\": …}`.",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    },
+    "version": "0.2.0"
+  },
+  "paths": {
+    "/api/v1/admin/badges": {
+      "get": {
+        "tags": [
+          "badges"
+        ],
+        "operationId": "admin_list_badges",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BadgeOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "badges"
+        ],
+        "operationId": "create_badge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BadgeCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadgeOut"
+                }
+              }
+            }
+          },
+          "409": {}
+        }
+      }
+    },
+    "/api/v1/admin/badges/{badge_id}": {
+      "delete": {
+        "tags": [
+          "badges"
+        ],
+        "operationId": "delete_badge",
+        "parameters": [
+          {
+            "name": "badge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {}
+        }
+      },
+      "patch": {
+        "tags": [
+          "badges"
+        ],
+        "operationId": "update_badge",
+        "parameters": [
+          {
+            "name": "badge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BadgeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadgeOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/admin/labs": {
+      "get": {
+        "tags": [
+          "labs"
+        ],
+        "operationId": "admin_list_labs",
+        "parameters": [
+          {
+            "name": "status_filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabListOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/labs/{lab_id}/terminate": {
+      "post": {
+        "tags": [
+          "labs"
+        ],
+        "summary": "Removes the machine of any person.",
+        "operationId": "terminate_lab",
+        "parameters": [
+          {
+            "name": "lab_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabAdminOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "409": {},
+          "503": {}
+        }
+      }
+    },
+    "/api/v1/admin/paths": {
+      "get": {
+        "tags": [
+          "learning paths"
+        ],
+        "operationId": "admin_list_paths",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LearningPathSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/skills": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "operationId": "admin_list_skills",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SkillOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "operationId": "create_skill",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillOut"
+                }
+              }
+            }
+          },
+          "409": {}
+        }
+      }
+    },
+    "/api/v1/admin/skills/{skill_id}": {
+      "patch": {
+        "tags": [
+          "skills"
+        ],
+        "operationId": "update_skill",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/admin/templates": {
+      "get": {
+        "tags": [
+          "templates"
+        ],
+        "operationId": "admin_list_templates",
+        "parameters": [
+          {
+            "name": "status_filter",
+            "in": "query",
+            "description": "Only for administrators.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MachineTemplateOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "templates"
+        ],
+        "operationId": "create_template",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MachineTemplateCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineTemplateOut"
+                }
+              }
+            }
+          },
+          "409": {}
+        }
+      }
+    },
+    "/api/v1/admin/templates/{identifier}": {
+      "get": {
+        "tags": [
+          "templates"
+        ],
+        "operationId": "get_template",
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineTemplateOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      },
+      "put": {
+        "tags": [
+          "templates"
+        ],
+        "operationId": "update_template",
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MachineTemplateUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineTemplateOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      },
+      "delete": {
+        "tags": [
+          "templates"
+        ],
+        "operationId": "delete_template",
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/admin/templates/{identifier}/validate": {
+      "post": {
+        "tags": [
+          "templates"
+        ],
+        "operationId": "validate_template",
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineTemplateValidationResult"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/admin/templates/{identifier}/versions": {
+      "get": {
+        "tags": [
+          "templates"
+        ],
+        "operationId": "list_template_versions",
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MachineTemplateVersionOut"
+                  }
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      },
+      "post": {
+        "tags": [
+          "templates"
+        ],
+        "operationId": "create_template_version",
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MachineTemplateVersionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineTemplateVersionOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/admin/templates/{identifier}/workflow": {
+      "post": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "Submits, approves, rejects, publishes or archives a template.",
+        "operationId": "template_workflow",
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MachineTemplateApprovalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineTemplateOut"
+                }
+              }
+            }
+          },
+          "400": {},
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/analytics/challenges/{challenge_id}/difficulty": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "operationId": "challenge_difficulty",
+        "parameters": [
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeDifficultyOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/analytics/skills": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "operationId": "skill_analytics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SkillAggregate"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/students/{user_id}": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "operationId": "student_analytics",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentAnalyticsOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/analytics/summary": {
+      "get": {
+        "tags": [
+          "submissions"
+        ],
+        "operationId": "analytics_summary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/announcements": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "operationId": "list_announcements",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AnnouncementOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Publishes an announcement and notifies everybody.",
+        "operationId": "create_announcement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnouncementCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit/logs": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "operationId": "audit_logs",
+        "parameters": [
+          {
+            "name": "event",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditLogOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Records the sign-out. The website ends the Keycloak session itself.",
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/badges": {
+      "get": {
+        "tags": [
+          "badges"
+        ],
+        "operationId": "list_badges",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BadgeOut"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/badges/me": {
+      "get": {
+        "tags": [
+          "badges"
+        ],
+        "operationId": "my_badges",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BadgeEarned"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/challenges": {
+      "get": {
+        "tags": [
+          "challenges"
+        ],
+        "operationId": "list_challenges",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 16
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "`draft`, `published` or `archived`. Only editors can see more than published challenges.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChallengeOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "challenges"
+        ],
+        "operationId": "create_challenge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/challenges/{challenge_id}": {
+      "get": {
+        "tags": [
+          "challenges"
+        ],
+        "operationId": "get_challenge",
+        "parameters": [
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      },
+      "delete": {
+        "tags": [
+          "challenges"
+        ],
+        "operationId": "delete_challenge",
+        "parameters": [
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {}
+        }
+      },
+      "patch": {
+        "tags": [
+          "challenges"
+        ],
+        "operationId": "update_challenge",
+        "parameters": [
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/challenges/{challenge_id}/hints/{hint_index}/reveal": {
+      "post": {
+        "tags": [
+          "hints"
+        ],
+        "summary": "Reveals the next hint. Hints are numbered from 0 and opened in order.",
+        "operationId": "reveal_hint",
+        "parameters": [
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "hint_index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HintRevealOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "429": {}
+        }
+      }
+    },
+    "/api/v1/challenges/{challenge_id}/lab/launch": {
+      "post": {
+        "tags": [
+          "labs"
+        ],
+        "summary": "Starts a lab for a challenge, or returns the one that is already active.",
+        "operationId": "launch_lab",
+        "parameters": [
+          {
+            "name": "sync",
+            "in": "query",
+            "description": "Wait until the lab runs. With `false` the lab is queued and the answer is 202.",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabOut"
+                }
+              }
+            }
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabOut"
+                }
+              }
+            }
+          },
+          "400": {},
+          "404": {},
+          "409": {},
+          "503": {}
+        }
+      }
+    },
+    "/api/v1/challenges/{challenge_id}/publish": {
+      "post": {
+        "tags": [
+          "challenges"
+        ],
+        "operationId": "publish_challenge",
+        "parameters": [
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/challenges/{challenge_id}/submissions": {
+      "post": {
+        "tags": [
+          "submissions"
+        ],
+        "summary": "Checks a flag. At most 10 tries in a minute for each person.",
+        "operationId": "submit_flag",
+        "parameters": [
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlagSubmit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagSubmitResult"
+                }
+              }
+            }
+          },
+          "404": {},
+          "429": {}
+        }
+      }
+    },
+    "/api/v1/competitions": {
+      "get": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "list_competitions",
+        "parameters": [
+          {
+            "name": "status_filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CompetitionSummary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      },
+      "post": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "create_competition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competitions/{competition_id}": {
+      "get": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "get_competition",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "update_competition",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "409": {}
+        }
+      }
+    },
+    "/api/v1/competitions/{competition_id}/analytics": {
+      "get": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "competition_analytics",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionAnalyticsOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/competitions/{competition_id}/challenges": {
+      "post": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "add_challenge",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitionChallengeAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "409": {}
+        }
+      }
+    },
+    "/api/v1/competitions/{competition_id}/challenges/{challenge_id}": {
+      "delete": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "remove_challenge",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "409": {}
+        }
+      }
+    },
+    "/api/v1/competitions/{competition_id}/freeze": {
+      "post": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "freeze_leaderboard",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/competitions/{competition_id}/leaderboard": {
+      "get": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "competition_leaderboard",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionLeaderboardOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/competitions/{competition_id}/register": {
+      "post": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "register",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "409": {}
+        }
+      }
+    },
+    "/api/v1/competitions/{competition_id}/results": {
+      "get": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "competition_results",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionResultsOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/competitions/{competition_id}/teams": {
+      "post": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "create_team",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "409": {}
+        }
+      }
+    },
+    "/api/v1/competitions/{competition_id}/teams/{team_id}/join": {
+      "post": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "join_team",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "team_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "409": {}
+        }
+      }
+    },
+    "/api/v1/competitions/{competition_id}/transition": {
+      "post": {
+        "tags": [
+          "competitions"
+        ],
+        "summary": "Moves the competition to its next phase.",
+        "operationId": "transition_competition",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitionTransitionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "409": {}
+        }
+      }
+    },
+    "/api/v1/competitions/{competition_id}/unfreeze": {
+      "post": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "unfreeze_leaderboard",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/competitions/{competition_id}/unregister": {
+      "post": {
+        "tags": [
+          "competitions"
+        ],
+        "operationId": "unregister",
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "409": {}
+        }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "The process answers.",
+        "operationId": "alive",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/health/db": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "The process can serve requests.",
+        "operationId": "ready",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseHealth"
+                }
+              }
+            }
+          },
+          "503": {}
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/health/lab": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "operationId": "lab_health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabHealth"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/labs": {
+      "get": {
+        "tags": [
+          "labs"
+        ],
+        "summary": "Own labs, newest first.",
+        "operationId": "my_labs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LabOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/labs/{lab_id}/events": {
+      "get": {
+        "tags": [
+          "labs"
+        ],
+        "summary": "The state of a lab, once a second, until it no longer changes by itself or a minute has passed.",
+        "operationId": "lab_events",
+        "parameters": [
+          {
+            "name": "lab_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/labs/{lab_id}/expire": {
+      "post": {
+        "tags": [
+          "labs"
+        ],
+        "summary": "Ends the lab before its time.",
+        "operationId": "expire_lab",
+        "parameters": [
+          {
+            "name": "lab_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "409": {},
+          "503": {}
+        }
+      }
+    },
+    "/api/v1/labs/{lab_id}/extend": {
+      "put": {
+        "tags": [
+          "labs"
+        ],
+        "operationId": "extend_lab",
+        "parameters": [
+          {
+            "name": "lab_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabExtendIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabOut"
+                }
+              }
+            }
+          },
+          "400": {},
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/labs/{lab_id}/logs": {
+      "get": {
+        "tags": [
+          "labs"
+        ],
+        "operationId": "lab_logs",
+        "parameters": [
+          {
+            "name": "tail",
+            "in": "query",
+            "description": "The number of lines, moved into the range 0 to 5000.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 100
+            }
+          },
+          {
+            "name": "lab_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/labs/{lab_id}/reset": {
+      "post": {
+        "tags": [
+          "labs"
+        ],
+        "summary": "Replaces the machine by a new one with a new flag.",
+        "operationId": "reset_lab",
+        "parameters": [
+          {
+            "name": "lab_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "409": {},
+          "503": {}
+        }
+      }
+    },
+    "/api/v1/labs/{lab_id}/status": {
+      "get": {
+        "tags": [
+          "labs"
+        ],
+        "summary": "What the provider says about the machine. The fields depend on the provider.",
+        "operationId": "lab_status",
+        "parameters": [
+          {
+            "name": "lab_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/labs/{lab_id}/stop": {
+      "post": {
+        "tags": [
+          "labs"
+        ],
+        "summary": "Stops the machine and keeps it.",
+        "operationId": "stop_lab",
+        "parameters": [
+          {
+            "name": "lab_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabOut"
+                }
+              }
+            }
+          },
+          "404": {},
+          "409": {},
+          "503": {}
+        }
+      }
+    },
+    "/api/v1/leaderboard": {
+      "get": {
+        "tags": [
+          "leaderboard"
+        ],
+        "operationId": "leaderboard",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaderboardEntry"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Own notifications and broadcasts, newest first.",
+        "operationId": "list_notifications",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationListOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/stream": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "New notifications as server-sent events named `notification`. The stream ends with the access\ntoken, so the reader connects again with a new one.",
+        "operationId": "notification_stream",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{notification_id}/read": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "operationId": "read_notification",
+        "parameters": [
+          {
+            "name": "notification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/paths": {
+      "get": {
+        "tags": [
+          "learning paths"
+        ],
+        "operationId": "list_paths",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LearningPathSummary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      },
+      "post": {
+        "tags": [
+          "learning paths"
+        ],
+        "operationId": "create_path",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LearningPathCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningPathSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/paths/{path_id}": {
+      "get": {
+        "tags": [
+          "learning paths"
+        ],
+        "summary": "A path with its steps, and the progress of the reader when signed in.",
+        "operationId": "get_path",
+        "parameters": [
+          {
+            "name": "path_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningPathDetail"
+                }
+              }
+            }
+          },
+          "404": {}
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/paths/{path_id}/steps": {
+      "post": {
+        "tags": [
+          "learning paths"
+        ],
+        "operationId": "add_path_step",
+        "parameters": [
+          {
+            "name": "path_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LearningPathStepCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepAdded"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/recommendations/challenges": {
+      "get": {
+        "tags": [
+          "recommendations"
+        ],
+        "operationId": "suggest_challenges",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Moved into the range 1 to 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChallengeRecommendationOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recommendations/status": {
+      "get": {
+        "tags": [
+          "recommendations"
+        ],
+        "operationId": "suggestion_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/research/datasets": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "list_datasets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResearchDatasetOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Exports data with pseudonyms in place of people.",
+        "operationId": "create_dataset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchDatasetOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/research/datasets/{dataset_id}": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "get_dataset",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchDatasetOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      },
+      "delete": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "delete_dataset",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/research/datasets/{dataset_id}/download": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "download_dataset",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "description": "`csv` or `json`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "csv"
+            }
+          },
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {},
+          "410": {}
+        }
+      }
+    },
+    "/api/v1/research/experiments": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "list_experiments",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResearchExperimentOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "create_experiment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchExperimentOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/research/experiments/{experiment_id}": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "get_experiment",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchExperimentOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      },
+      "delete": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "delete_experiment",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {}
+        }
+      },
+      "patch": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "update_experiment",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchExperimentOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/research/graph": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "research_graph",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchGraphOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/research/metrics": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "research_metrics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchMetricsOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/skills": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "operationId": "list_skills",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SkillOut"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/skills/me": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "operationId": "my_skills",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillProfileOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/submissions/me": {
+      "get": {
+        "tags": [
+          "submissions"
+        ],
+        "operationId": "my_submissions",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SubmissionOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/submissions/review": {
+      "get": {
+        "tags": [
+          "submissions"
+        ],
+        "operationId": "review_submissions",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SubmissionReviewOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/submissions/stats": {
+      "get": {
+        "tags": [
+          "submissions"
+        ],
+        "operationId": "my_stats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserStats"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/submissions/status": {
+      "get": {
+        "tags": [
+          "submissions"
+        ],
+        "summary": "Solved and attempted challenges, by challenge ID.",
+        "operationId": "my_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/ChallengeSubmissionStatus"
+                  },
+                  "propertyNames": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/templates": {
+      "get": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "Published templates, without their flags and hints.",
+        "operationId": "list_published_templates",
+        "parameters": [
+          {
+            "name": "status_filter",
+            "in": "query",
+            "description": "Only for administrators.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MachineTemplateOut"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "list_users",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "A part of the name or the email address.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminUserOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "my_profile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{user_id}": {
+      "patch": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "update_user",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/users/{user_id}/portfolio": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "A public page that proves the results of a student.",
+        "operationId": "portfolio",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentPortfolioOut"
+                }
+              }
+            }
+          },
+          "404": {}
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/vpn/config": {
+      "get": {
+        "tags": [
+          "vpn"
+        ],
+        "operationId": "get_config",
+        "parameters": [
+          {
+            "name": "public_key",
+            "in": "query",
+            "description": "Refused: a private key cannot be computed from a public key.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPNConfigOut"
+                }
+              }
+            }
+          },
+          "409": {},
+          "503": {}
+        }
+      }
+    },
+    "/api/v1/vpn/download": {
+      "get": {
+        "tags": [
+          "vpn"
+        ],
+        "operationId": "download_config",
+        "parameters": [
+          {
+            "name": "public_key",
+            "in": "query",
+            "description": "Refused: a private key cannot be computed from a public key.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-wireguard-profile": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {},
+          "503": {}
+        }
+      }
+    },
+    "/api/v1/vpn/peer": {
+      "get": {
+        "tags": [
+          "vpn"
+        ],
+        "operationId": "get_peer",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/VPNPeerOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "vpn"
+        ],
+        "operationId": "register_peer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VPNPeerRegisterIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPNPeerOut"
+                }
+              }
+            }
+          },
+          "409": {}
+        }
+      },
+      "delete": {
+        "tags": [
+          "vpn"
+        ],
+        "operationId": "revoke_peer",
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Metrics in the Prometheus text format.",
+        "operationId": "metrics",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Action": {
+        "type": "string",
+        "enum": [
+          "start_registration",
+          "schedule",
+          "start",
+          "finish",
+          "archive"
+        ]
+      },
+      "AdminUserOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "roles",
+          "is_active",
+          "points",
+          "solved_count",
+          "attempts",
+          "created_at"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "solved_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdminUserUpdate": {
+        "type": "object",
+        "properties": {
+          "is_active": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "roles": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AnalyticsSummary": {
+        "type": "object",
+        "required": [
+          "total_users",
+          "total_submissions",
+          "total_solves",
+          "success_rate",
+          "total_points_awarded",
+          "top_challenges",
+          "top_students"
+        ],
+        "properties": {
+          "success_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "top_challenges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PerChallengeStat"
+            }
+          },
+          "top_students": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaderboardEntry"
+            }
+          },
+          "total_points_awarded": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_solves": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_submissions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_users": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AnnouncementCreate": {
+        "type": "object",
+        "required": [
+          "title",
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          }
+        }
+      },
+      "AnnouncementOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "body",
+          "target",
+          "created_at"
+        ],
+        "properties": {
+          "author_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "body": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "AuditLogOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "details": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ip_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "AuthorOut": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "BadgeCreate": {
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2
+          },
+          "criteria": {
+            "type": "object"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1
+          },
+          "skill_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "BadgeEarned": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "earned_at"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "earned_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evidence": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "skill_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BadgeOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "criteria",
+          "is_active"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "criteria": {
+            "type": "object"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "skill_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "skill_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BadgeUpdate": {
+        "type": "object",
+        "properties": {
+          "criteria": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_active": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "minLength": 1
+          },
+          "skill_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "ChallengeAttemptOut": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "slug",
+          "title",
+          "category",
+          "points",
+          "attempts",
+          "solved",
+          "earned_points",
+          "hints_revealed",
+          "first_attempt_at"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "category": {
+            "type": "string"
+          },
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "earned_points": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "first_attempt_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hints_revealed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "solved": {
+            "type": "boolean"
+          },
+          "solved_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ChallengeCreate": {
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "category",
+          "difficulty"
+        ],
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "environment_type": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "estimated_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 1
+          },
+          "flag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only its SHA-256 digest is stored."
+          },
+          "flag_format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "hint_penalty": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lab_config": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          }
+        }
+      },
+      "ChallengeDifficultyOut": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "slug",
+          "title",
+          "attempts",
+          "distinct_students",
+          "solvers",
+          "success_rate",
+          "avg_attempts_per_student",
+          "hint_users",
+          "hint_usage",
+          "verdict"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "avg_attempts_per_student": {
+            "type": "number",
+            "format": "double"
+          },
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "distinct_students": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "estimated_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "hint_usage": {
+            "type": "number",
+            "format": "double"
+          },
+          "hint_users": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "median_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "solvers": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "success_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "title": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string"
+          }
+        }
+      },
+      "ChallengeOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "description",
+          "category",
+          "difficulty",
+          "points",
+          "skills",
+          "prerequisites",
+          "hints",
+          "hints_count",
+          "hints_revealed",
+          "hint_penalty",
+          "environment_type",
+          "status",
+          "version",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuthorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "environment_type": {
+            "type": "string"
+          },
+          "estimated_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "flag_format": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hint_penalty": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Editors see every hint. Everyone else sees the hints they revealed."
+          },
+          "hints_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hints_revealed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lab_config": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ChallengeQualityMetric": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "slug",
+          "title",
+          "success_rate",
+          "abandonment_rate"
+        ],
+        "properties": {
+          "abandonment_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "median_solve_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "success_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ChallengeRecommendationOut": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "slug",
+          "title",
+          "category",
+          "difficulty",
+          "points",
+          "difficulty_score",
+          "recommendation_score",
+          "source",
+          "skills"
+        ],
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "difficulty_score": {
+            "type": "number",
+            "format": "double"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recommendation_score": {
+            "type": "number",
+            "format": "double"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillBrief"
+            }
+          },
+          "slug": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "The ranking that produced this suggestion: `rule` or `graph`."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ChallengeShot": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "category",
+          "difficulty",
+          "points",
+          "environment_type"
+        ],
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "environment_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ChallengeSubmissionStatus": {
+        "type": "object",
+        "required": [
+          "solved",
+          "attempts",
+          "points"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "solved": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ChallengeUpdate": {
+        "type": "object",
+        "description": "Absent fields stay unchanged. Status changes only through the publish action.",
+        "properties": {
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "difficulty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32
+          },
+          "estimated_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "flag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flag_format": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hint_penalty": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "hints": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lab_config": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "points": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "prerequisites": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "skills": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "minLength": 1
+          }
+        }
+      },
+      "CompetitionAnalyticsOut": {
+        "type": "object",
+        "required": [
+          "competition_id",
+          "slug",
+          "title",
+          "status",
+          "participant_count",
+          "total_solves",
+          "per_challenge",
+          "score_distribution"
+        ],
+        "properties": {
+          "competition_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "participant_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "per_challenge": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompetitionChallengeStats"
+            }
+          },
+          "score_distribution": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreBucket"
+            }
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "total_solves": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CompetitionChallengeAdd": {
+        "type": "object",
+        "required": [
+          "challenge_id"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "points": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Used only when the scoring mode is `override`.",
+            "minimum": 0
+          }
+        }
+      },
+      "CompetitionChallengeOut": {
+        "type": "object",
+        "required": [
+          "challenge",
+          "position"
+        ],
+        "properties": {
+          "challenge": {
+            "$ref": "#/components/schemas/ChallengeShot"
+          },
+          "points": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CompetitionChallengeStats": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "slug",
+          "title",
+          "solves",
+          "solve_rate"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "solve_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "solves": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "time_to_first_solve_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "CompetitionCreate": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "allow_teams": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "max_team_size": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 10,
+            "minimum": 1
+          },
+          "registration_ends_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "rules": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scoring_mode": {
+            "type": "string"
+          },
+          "start_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          }
+        }
+      },
+      "CompetitionLeaderboardEntry": {
+        "type": "object",
+        "required": [
+          "rank",
+          "entity_type",
+          "entity_id",
+          "display_name",
+          "points",
+          "solved_count"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entity_type": {
+            "type": "string",
+            "description": "`user` or `team`."
+          },
+          "last_solve_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "solved_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CompetitionLeaderboardOut": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompetitionLeaderboardEntry"
+            }
+          }
+        }
+      },
+      "CompetitionOut": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CompetitionSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "team_count",
+              "challenges"
+            ],
+            "properties": {
+              "challenges": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CompetitionChallengeOut"
+                }
+              },
+              "me": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ParticipantSelf",
+                    "description": "The reader's registration. Absent when they are not registered."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "rules": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "team_count": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        ]
+      },
+      "CompetitionResultsEntry": {
+        "type": "object",
+        "required": [
+          "rank",
+          "entity_type",
+          "entity_id",
+          "display_name",
+          "points",
+          "solved_count",
+          "solved_slugs"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entity_type": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "solved_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "solved_slugs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CompetitionResultsOut": {
+        "type": "object",
+        "required": [
+          "competition_id",
+          "slug",
+          "title",
+          "status",
+          "entries"
+        ],
+        "properties": {
+          "competition_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompetitionResultsEntry"
+            }
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "CompetitionSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "status",
+          "allow_teams",
+          "max_team_size",
+          "scoring_mode",
+          "freeze_leaderboard",
+          "challenge_count",
+          "participant_count",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "allow_teams": {
+            "type": "boolean"
+          },
+          "challenge_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "freeze_leaderboard": {
+            "type": "boolean"
+          },
+          "frozen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "max_team_size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "participant_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "registration_ends_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "scoring_mode": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "start_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CompetitionTransitionIn": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          }
+        }
+      },
+      "CompetitionUpdate": {
+        "type": "object",
+        "properties": {
+          "allow_teams": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "max_team_size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 10,
+            "minimum": 1
+          },
+          "registration_ends_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "rules": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scoring_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "minLength": 1
+          }
+        }
+      },
+      "CurrentUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "keycloak_sub",
+          "roles",
+          "permissions"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "keycloak_sub": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "For hiding controls only. The API checks every request itself."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DatabaseHealth": {
+        "type": "object",
+        "required": [
+          "status",
+          "database"
+        ],
+        "properties": {
+          "database": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "DatasetCreate": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "expires_in_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "maximum": 365,
+            "minimum": 1
+          },
+          "kind": {
+            "type": "string",
+            "description": "One kind, or `all`."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1
+          }
+        }
+      },
+      "Done": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "EvidenceBadge": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "earned_at"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "earned_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evidence": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ExperimentCreate": {
+        "type": "object",
+        "required": [
+          "name",
+          "model_ref"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "model_ref": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1
+          },
+          "params": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        }
+      },
+      "ExperimentUpdate": {
+        "type": "object",
+        "properties": {
+          "metrics": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 16
+          }
+        }
+      },
+      "FlagSubmit": {
+        "type": "object",
+        "required": [
+          "flag"
+        ],
+        "properties": {
+          "flag": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "lab_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Checks the flag against this running lab instead of the challenge."
+          }
+        }
+      },
+      "FlagSubmitResult": {
+        "type": "object",
+        "required": [
+          "correct",
+          "points",
+          "already_solved",
+          "message"
+        ],
+        "properties": {
+          "already_solved": {
+            "type": "boolean"
+          },
+          "correct": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GraphEdge": {
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "relation",
+          "weight"
+        ],
+        "properties": {
+          "relation": {
+            "type": "string",
+            "description": "`requires`, `in`, `co_solved` or `step`."
+          },
+          "source": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "GraphNode": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "label",
+          "meta"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "meta": {
+            "type": "object"
+          },
+          "type": {
+            "type": "string",
+            "description": "`skill`, `challenge` or `category`."
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status",
+          "service"
+        ],
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "HintRevealOut": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "hints_revealed"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hints_revealed": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LabAdminOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "challenge_id",
+          "status",
+          "created_at",
+          "updated_at",
+          "user_id"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "challenge_slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "challenge_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connection_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "container_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "job_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "network_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "time_remaining_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "LabCounts": {
+        "type": "object",
+        "required": [
+          "running",
+          "provisioning",
+          "total"
+        ],
+        "properties": {
+          "provisioning": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "running": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LabExtendIn": {
+        "type": "object",
+        "properties": {
+          "additional_minutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Values outside 5 to 120 are moved to the nearest limit.",
+            "default": 30
+          }
+        }
+      },
+      "LabHealth": {
+        "type": "object",
+        "required": [
+          "status",
+          "docker",
+          "labs"
+        ],
+        "properties": {
+          "docker": {
+            "$ref": "#/components/schemas/ProviderHealth",
+            "description": "The configured lab provider. The name is kept for existing monitors."
+          },
+          "labs": {
+            "$ref": "#/components/schemas/LabCounts"
+          },
+          "status": {
+            "type": "string",
+            "description": "`ok` or `degraded`."
+          }
+        }
+      },
+      "LabListOut": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "limit"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabAdminOut"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LabOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "challenge_id",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "challenge_slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "challenge_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connection_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "container_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "job_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "network_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "time_remaining_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LeaderboardEntry": {
+        "type": "object",
+        "required": [
+          "rank",
+          "user_id",
+          "points",
+          "solved_count"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "solved_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "LearningPathCreate": {
+        "type": "object",
+        "required": [
+          "slug",
+          "title"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_published": {
+            "type": "boolean"
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          }
+        }
+      },
+      "LearningPathDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LearningPathSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "steps"
+            ],
+            "properties": {
+              "steps": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LearningPathStepOut"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "LearningPathStepCreate": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "step_order"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "step_order": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "LearningPathStepOut": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "title",
+          "step_order",
+          "status"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "`completed`, `unlocked` or `locked`."
+          },
+          "step_order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "LearningPathSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "is_published"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_published": {
+            "type": "boolean"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "MachineTemplateApprovalIn": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`submit_review`, `approve`, `publish`, `archive` or `draft`."
+          },
+          "review_notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MachineTemplateCreate": {
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "base_image"
+        ],
+        "properties": {
+          "architecture": {
+            "type": "string"
+          },
+          "base_image": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1
+          },
+          "category": {
+            "type": "string"
+          },
+          "challenge_modules": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "estimated_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "exposure_policy": {
+            "type": "string"
+          },
+          "flag_definitions": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "hint_config": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "max_lease_minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "network_policy": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "os_type": {
+            "type": "string"
+          },
+          "prerequisites": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "resource_spec": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "`cpu`, `memory_mb` and `disk_gb`."
+          },
+          "services": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2
+          },
+          "tags": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2
+          }
+        }
+      },
+      "MachineTemplateOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "description",
+          "category",
+          "difficulty",
+          "os_type",
+          "architecture",
+          "base_image",
+          "exposure_policy",
+          "max_lease_minutes",
+          "status",
+          "created_at",
+          "updated_at",
+          "version_count"
+        ],
+        "properties": {
+          "architecture": {
+            "type": "string"
+          },
+          "author_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "base_image": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "challenge_modules": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "estimated_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "exposure_policy": {
+            "type": "string"
+          },
+          "flag_definitions": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "hint_config": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "latest_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "max_lease_minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "network_policy": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "os_type": {
+            "type": "string"
+          },
+          "prerequisites": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "resource_spec": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "services": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tags": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MachineTemplateUpdate": {
+        "type": "object",
+        "description": "Absent fields stay unchanged. Status changes only through the workflow.",
+        "properties": {
+          "architecture": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "base_image": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "challenge_modules": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "difficulty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "estimated_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "exposure_policy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flag_definitions": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "hint_config": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "max_lease_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "network_policy": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "os_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prerequisites": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "resource_spec": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "services": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MachineTemplateValidationResult": {
+        "type": "object",
+        "required": [
+          "is_valid",
+          "errors",
+          "warnings",
+          "checks"
+        ],
+        "properties": {
+          "checks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "is_valid": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MachineTemplateVersionCreate": {
+        "type": "object",
+        "properties": {
+          "config_overrides": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "image_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512
+          }
+        }
+      },
+      "MachineTemplateVersionOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "template_id",
+          "version",
+          "config_snapshot",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "build_log": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "config_snapshot": {
+            "type": "object"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "image_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "image_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "template_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "validated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "validation_result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MetricsEngagement": {
+        "type": "object",
+        "required": [
+          "weekly_active_users",
+          "challenges_attempted",
+          "hints_used"
+        ],
+        "properties": {
+          "challenges_attempted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hints_used": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "median_return_days": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "weekly_active_users": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MetricsLearning": {
+        "type": "object",
+        "required": [
+          "assessed_users",
+          "completion_rate",
+          "avg_skill_delta",
+          "retention_rate"
+        ],
+        "properties": {
+          "assessed_users": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "avg_skill_delta": {
+            "type": "number",
+            "format": "double"
+          },
+          "completion_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "median_days_to_competency": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "retention_rate": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "MetricsRecommendations": {
+        "type": "object",
+        "required": [
+          "served",
+          "accepted",
+          "solved",
+          "acceptance_rate",
+          "completion_rate",
+          "per_source"
+        ],
+        "properties": {
+          "acceptance_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "accepted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completion_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "per_source": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceRecommendationMetrics"
+            }
+          },
+          "served": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "solved": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "NotificationListOut": {
+        "type": "object",
+        "required": [
+          "items",
+          "unread_count"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationOut"
+            }
+          },
+          "unread_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "NotificationOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "body",
+          "is_read",
+          "source",
+          "created_at"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_read": {
+            "type": "boolean"
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Absent for a broadcast."
+          }
+        }
+      },
+      "ParticipantSelf": {
+        "type": "object",
+        "required": [
+          "registered"
+        ],
+        "properties": {
+          "entity_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "entity_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entity_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registered": {
+            "type": "boolean"
+          },
+          "team": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PerChallengeStat": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "slug",
+          "title",
+          "attempts",
+          "solves"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "solves": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "PortfolioSkill": {
+        "type": "object",
+        "required": [
+          "skill_id",
+          "name",
+          "score",
+          "confidence",
+          "solved_count"
+        ],
+        "properties": {
+          "confidence": {
+            "type": "number",
+            "format": "double",
+            "description": "From 0 to 1: how much evidence supports the score. Five solves count as full evidence."
+          },
+          "name": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "skill_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "solved_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ProfileSolve": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "slug",
+          "title",
+          "points",
+          "skills",
+          "solved_at"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "slug": {
+            "type": "string"
+          },
+          "solved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ProviderHealth": {
+        "type": "object",
+        "required": [
+          "reachable"
+        ],
+        "properties": {
+          "reachable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PublicBadge": {
+        "type": "object",
+        "description": "A badge on a public portfolio, without its evidence.",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "earned_at"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "earned_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "skill_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ResearchDatasetOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "pseudonymized",
+          "row_count",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "file_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pseudonymized": {
+            "type": "boolean"
+          },
+          "row_count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResearchExperimentOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "model_ref",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metrics": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "model_ref": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "params": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ResearchGraphOut": {
+        "type": "object",
+        "required": [
+          "nodes",
+          "edges",
+          "generated_at"
+        ],
+        "properties": {
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphEdge"
+            }
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphNode"
+            }
+          }
+        }
+      },
+      "ResearchMetricsOut": {
+        "type": "object",
+        "required": [
+          "learning",
+          "engagement",
+          "challenge_quality",
+          "recommendations",
+          "generated_at"
+        ],
+        "properties": {
+          "challenge_quality": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChallengeQualityMetric"
+            }
+          },
+          "engagement": {
+            "$ref": "#/components/schemas/MetricsEngagement"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "learning": {
+            "$ref": "#/components/schemas/MetricsLearning"
+          },
+          "recommendations": {
+            "$ref": "#/components/schemas/MetricsRecommendations"
+          }
+        }
+      },
+      "ScoreBucket": {
+        "type": "object",
+        "required": [
+          "bucket",
+          "count"
+        ],
+        "properties": {
+          "bucket": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SkillAggregate": {
+        "type": "object",
+        "required": [
+          "skill",
+          "students_with_evidence",
+          "total_solves",
+          "total_points",
+          "avg_score"
+        ],
+        "properties": {
+          "avg_score": {
+            "type": "number",
+            "format": "double"
+          },
+          "skill": {
+            "$ref": "#/components/schemas/SkillBrief"
+          },
+          "students_with_evidence": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_points": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_solves": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SkillBrief": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name"
+        ],
+        "properties": {
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "SkillCreate": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2
+          }
+        }
+      },
+      "SkillEvidence": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "challenge_title",
+          "difficulty",
+          "earned_points",
+          "solved_at"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "challenge_title": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "earned_points": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "solved_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SkillOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "path",
+          "is_active",
+          "challenge_count"
+        ],
+        "properties": {
+          "challenge_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "`Parent / Skill`."
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "SkillProfileOut": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "total_points",
+          "solved_count",
+          "skills"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillScore"
+            }
+          },
+          "solved_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_points": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SkillScore": {
+        "type": "object",
+        "required": [
+          "skill",
+          "score",
+          "solved_count",
+          "total_points",
+          "evidence"
+        ],
+        "properties": {
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillEvidence"
+            }
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64",
+            "description": "From 0 to 100."
+          },
+          "skill": {
+            "$ref": "#/components/schemas/SkillBrief"
+          },
+          "solved_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_points": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SkillUpdate": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_active": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "minLength": 1
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "minLength": 2
+          }
+        }
+      },
+      "SourceRecommendationMetrics": {
+        "type": "object",
+        "required": [
+          "source",
+          "served",
+          "accepted",
+          "solved",
+          "acceptance_rate",
+          "completion_rate"
+        ],
+        "properties": {
+          "acceptance_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "accepted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completion_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "served": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "solved": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "StepAdded": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "StudentAnalyticsOut": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "total_points",
+          "solved_count",
+          "attempts",
+          "hint_reveals",
+          "badges",
+          "challenges",
+          "skills"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "badges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceBadge"
+            }
+          },
+          "challenges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChallengeAttemptOut"
+            }
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hint_reveals": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillScore"
+            }
+          },
+          "solved_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_points": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "StudentPortfolioOut": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/UserStats"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "created_at",
+              "recent_solves",
+              "earned_badges",
+              "skills",
+              "verification_hash"
+            ],
+            "properties": {
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "earned_badges": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicBadge"
+                }
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "rank": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              },
+              "recent_solves": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProfileSolve"
+                }
+              },
+              "skills": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PortfolioSkill"
+                }
+              },
+              "verification_hash": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "SubmissionOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "challenge_id",
+          "is_correct",
+          "earned_points",
+          "created_at"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "earned_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_correct": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SubmissionReviewOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "challenge_id",
+          "is_correct",
+          "earned_points",
+          "created_at"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "challenge_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "earned_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_correct": {
+            "type": "boolean"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SuggestionStatus": {
+        "type": "object",
+        "required": [
+          "backend",
+          "healthy"
+        ],
+        "properties": {
+          "backend": {
+            "type": "string"
+          },
+          "healthy": {
+            "type": "boolean"
+          },
+          "model_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "TeamCreateIn": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2
+          }
+        }
+      },
+      "TeamOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "competition_id",
+          "name",
+          "role",
+          "member_count",
+          "members"
+        ],
+        "properties": {
+          "competition_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "member_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "description": "`captain` or `member`."
+          }
+        }
+      },
+      "UserProfile": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/UserStats"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "roles",
+              "created_at",
+              "recent_solves"
+            ],
+            "properties": {
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "recent_solves": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProfileSolve"
+                }
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "UserStats": {
+        "type": "object",
+        "required": [
+          "points",
+          "solved_count",
+          "attempts"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "solved_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "VPNConfigOut": {
+        "type": "object",
+        "required": [
+          "config_text",
+          "allocated_ip",
+          "server_endpoint",
+          "server_public_key",
+          "allowed_ips"
+        ],
+        "properties": {
+          "allocated_ip": {
+            "type": "string"
+          },
+          "allowed_ips": {
+            "type": "string"
+          },
+          "config_text": {
+            "type": "string"
+          },
+          "dns": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "server_endpoint": {
+            "type": "string"
+          },
+          "server_public_key": {
+            "type": "string"
+          }
+        }
+      },
+      "VPNPeerOut": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "public_key",
+          "allocated_ip",
+          "is_active",
+          "created_at"
+        ],
+        "properties": {
+          "allocated_ip": {
+            "type": "string"
+          },
+          "allowed_subnets": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "public_key": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "VPNPeerRegisterIn": {
+        "type": "object",
+        "properties": {
+          "client_public_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ]
+}

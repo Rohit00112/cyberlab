@@ -10,7 +10,6 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
-.uv/
 
 # Builds
 .next/
@@ -18,12 +17,9 @@ out/
 dist/
 build/
 target/
-*.egg-info/
 
 # Tests / coverage
 coverage/
-.coverage
-htmlcov/
 .playwright/
 
 # IDE
@@ -38,11 +34,9 @@ logs/
 
 # Docker / infra ephemeral
 *.pid
-legacy/api/celerybeat-schedule*
 
 # Research dataset artifacts (Phase 6)
 data/
-legacy/api/data/
 
 # Backup archives contain .env and database dumps
 deploy/backup/archives/
@@ -50,3 +44,7 @@ deploy/backup/archives/
 # Isolated git worktrees
 .worktrees/
 .claude/worktrees/
+
+# Browser tests
+test-results/
+playwright-report/

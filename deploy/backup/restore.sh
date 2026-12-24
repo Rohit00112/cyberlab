@@ -1,20 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# IIC CyberLab restore (PRD §52). Usage:  ./deploy/backup/restore.sh <backup-dir>
+# IIC CyberLab restore (PRD §52).
 #
-# Restores the CyberLab database and platform configuration. The Keycloak
-# database is restored by Docker on next boot from realm-export.json; use the
-# Keycloak admin UI/API if you need user-level state from the dump.
+#   ./deploy/backup/restore.sh <backup-dir> [--with-accounts]
+#
+# Replaces the CyberLab database, the configuration and the research files with
+# those of the backup. --with-accounts also replaces the Keycloak database, which
+# holds the accounts and passwords. A new server needs it; without it people
+# cannot sign in as before.
+#
+# Only PostgreSQL may run meanwhile: docker compose stop api worker keycloak
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO_ROOT"
 
-SRC="${1:?usage: restore.sh <backup-dir>}"
-[ -f "$SRC/cyberlab.dump" ] || { echo "cyberlab.dump not found in $SRC"; exit 1; }
+SRC="${1:?usage: restore.sh <backup-dir> [--with-accounts]}"
+case "${2:-}" in
+    "") databases="cyberlab" ;;
+    --with-accounts) databases="cyberlab keycloak" ;;
+    *) echo "unknown option: $2"; exit 1 ;;
+esac
+for db in $databases; do
+    [ -f "$SRC/$db.dump" ] || { echo "$db.dump not found in $SRC"; exit 1; }
+done
 
-echo "-> restoring cyberlab database"
-docker compose exec -T postgres pg_restore -U cyberlab -d cyberlab --clean --if-exists < "$SRC/cyberlab.dump"
+# Rights are left out: the service database-role grants them again at the next start.
+for db in $databases; do
+    echo "-> restoring the $db database"
+    docker compose exec -T postgres sh -c \
+        'exec pg_restore -U "$POSTGRES_USER" -d "$0" --clean --if-exists --no-owner --no-privileges --single-transaction' \
+        "$db" < "$SRC/$db.dump"
+done
 
 if [ -f "$SRC/config.tgz" ]; then
     echo "-> restoring configuration"
@@ -29,6 +46,10 @@ if [ -f "$SRC/config.tgz" ]; then
     echo "   note: review restored .env secrets before booting."
 fi
 
-echo "-> done. Rebuild and boot:"
+if [ -f "$SRC/research.tgz" ]; then
+    echo "-> restoring research files"
+    tar -xzf "$SRC/research.tgz" -C "$REPO_ROOT"
+fi
+
+echo "-> done. Start the platform:"
 echo "   docker compose up -d --build"
-echo "   keycloak state: re-import realm-export.json if needed."

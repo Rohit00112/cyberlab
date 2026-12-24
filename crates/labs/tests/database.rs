@@ -1,0 +1,351 @@
+//! Rules that depend on the database: migrations, locks and parallel requests. Runs when
+//! `TEST_DATABASE_URL` names a PostgreSQL server where databases may be created. Every test has its own.
+#![allow(clippy::unwrap_used)]
+use chrono::{TimeDelta, Utc};
+use cyberlab_common::{Settings, settings::Secret};
+use cyberlab_domain::challenges::{ChallengeCreate, FlagSubmit};
+use cyberlab_domain::competitions::{Action, CompetitionChallengeAdd, CompetitionCreate};
+use cyberlab_domain::content::AnnouncementCreate;
+use cyberlab_domain::vpn::generate_keypair;
+use cyberlab_domain::{Kind, Result, text};
+use cyberlab_labs::Labs;
+use cyberlab_store::users::{self, Identity};
+use cyberlab_store::vpn::{self, PeerServer};
+use cyberlab_store::{Actor, Db, challenges, competitions, labs, migrate, notifications, seed, submissions};
+use futures_util::future::join_all;
+use serde_json::{Value, json};
+use std::sync::Mutex;
+use uuid::Uuid;
+
+struct Test {
+    db: Db,
+    settings: Settings,
+    admin: Db,
+    name: String,
+}
+
+fn settings(url: &str) -> Settings {
+    let mut settings = Settings::from_lookup(|name| match name {
+        "DATABASE_URL" => Some(url.to_owned()),
+        "LAB_PROVIDER" => Some("fake".into()),
+        _ => None,
+    })
+    .unwrap();
+    settings.database_pool_size = 12;
+    settings
+}
+
+impl Test {
+    /// An empty database, or `None` when no server is configured.
+    async fn empty() -> Option<Self> {
+        let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
+            eprintln!("skipped: TEST_DATABASE_URL is not set");
+            return None;
+        };
+        let admin = cyberlab_store::connect(&settings(&url)).unwrap();
+        let name = format!("cyberlab_test_{}", text::random_hex(6));
+        admin.get().await.unwrap().batch_execute(&format!("CREATE DATABASE {name}")).await.unwrap();
+        let mut settings = settings(&url);
+        settings.database_url = Secret::new(format!("{}/{name}", url.rsplit_once('/').unwrap().0));
+        Some(Self { db: cyberlab_store::connect(&settings).unwrap(), settings, admin, name })
+    }
+
+    async fn new() -> Option<Self> {
+        let test = Self::empty().await?;
+        migrate::run(&test.db).await.unwrap();
+        Some(test)
+    }
+
+    async fn end(self) {
+        self.db.close();
+        let sql = format!("DROP DATABASE {} WITH (FORCE)", self.name);
+        self.admin.get().await.unwrap().batch_execute(&sql).await.unwrap();
+    }
+
+    async fn sql(&self, sql: &str) {
+        self.db.get().await.unwrap().batch_execute(sql).await.unwrap();
+    }
+    async fn count(&self, sql: &str) -> i64 {
+        self.db.get().await.unwrap().query_one(sql, &[]).await.unwrap().get(0)
+    }
+
+    async fn person(&self, name: &str, role: &str) -> Actor {
+        let identity =
+            Identity { subject: name.into(), name: Some(name.into()), roles: vec![role.into()], email: None };
+        let id = users::sync(&self.db, &identity).await.unwrap().id;
+        Actor { id, roles: identity.roles, ip: None }
+    }
+
+    async fn challenge(&self, author: &Actor, title: &str, extra: Value) -> Uuid {
+        let mut data = json!({"title": title, "description": "d", "category": "Linux", "difficulty": "beginner",
+                              "points": 100, "flag": "IIC{right}"});
+        data.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        let data: ChallengeCreate = serde_json::from_value(data).unwrap();
+        let id = challenges::create(&self.db, author, data).await.unwrap().id;
+        challenges::publish(&self.db, author, id).await.unwrap();
+        id
+    }
+    async fn lab_challenge(&self, author: &Actor, title: &str) -> Uuid {
+        self.challenge(author, title, json!({"environment_type": "docker", "lab_config": {"image": "alpine:3.20"}}))
+            .await
+    }
+    fn labs(&self) -> Labs {
+        Labs::new(self.db.clone(), &self.settings).unwrap()
+    }
+}
+
+macro_rules! test {
+    ($(#[$doc:meta])* $name:ident, $test:ident, $body:block) => {
+        $(#[$doc])*
+        #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+        async fn $name() {
+            let Some($test) = Test::new().await else { return };
+            $body
+            $test.end().await;
+        }
+    };
+}
+
+#[tokio::test]
+async fn migrations_run_once_and_never_on_an_unknown_schema() {
+    let Some(test) = Test::empty().await else { return };
+    assert_eq!(migrate::check(&test.db).await.unwrap_err().kind, Kind::Unavailable);
+    let (one, two) = tokio::join!(migrate::run(&test.db), migrate::run(&test.db));
+    let applied = one.unwrap().len() + two.unwrap().len();
+    assert_eq!(applied, usize::try_from(migrate::LATEST).unwrap(), "parallel runs must share the work");
+    migrate::check(&test.db).await.unwrap();
+
+    test.sql("UPDATE schema_migrations SET version = version + 100").await;
+    assert!(migrate::run(&test.db).await.is_err(), "an older program must not touch a newer schema");
+    test.sql("DROP TABLE schema_migrations").await;
+    assert!(migrate::run(&test.db).await.is_err(), "tables without a history");
+    test.sql("CREATE TABLE alembic_version (version_num varchar(32)); INSERT INTO alembic_version VALUES ('old')")
+        .await;
+    assert!(migrate::run(&test.db).await.is_err(), "a revision that is not the last one");
+    assert_eq!(test.count("SELECT count(*) FROM users").await, 0, "a refused run changes nothing");
+    test.end().await;
+}
+
+/// The upgrade of an installation of the Python version: its rows stay, and its schema becomes that of a new one.
+#[tokio::test]
+async fn a_database_of_the_python_version_is_adopted() {
+    const SHAPE: &str = "SELECT hashtextextended(string_agg(part, ';' ORDER BY part), 0) FROM (
+        SELECT concat_ws(' ', table_name, column_name, data_type, is_nullable, column_default) AS part
+        FROM information_schema.columns WHERE table_schema = 'public' AND table_name <> 'alembic_version'
+        UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename <> 'alembic_version'
+        UNION ALL SELECT conrelid::regclass || pg_get_constraintdef(oid) FROM pg_constraint
+        WHERE connamespace = 'public'::regnamespace AND conrelid <> 0
+          AND conrelid::regclass::text <> 'alembic_version') AS parts";
+    let Some(old) = Test::empty().await else { return };
+    let Some(new) = Test::new().await else { return };
+    old.sql(include_str!("../../../migrations/0001_baseline.sql")).await;
+    old.sql(
+        "CREATE TABLE alembic_version (version_num varchar(32) PRIMARY KEY);
+         INSERT INTO alembic_version VALUES ('b7a91c2e5f60');
+         INSERT INTO users (id, keycloak_sub, email, display_name, roles)
+         VALUES (gen_random_uuid(), 'sub', 'a@example.org', 'A', '[\"student\"]');
+         INSERT INTO notifications (id, title, body, source, is_read)
+         VALUES (gen_random_uuid(), 't', 'b', 'announcement', true)",
+    )
+    .await;
+    let applied = migrate::run(&old.db).await.unwrap();
+    assert!(!applied.contains(&"baseline"), "the existing tables are kept: {applied:?}");
+    migrate::check(&old.db).await.unwrap();
+    assert_eq!(old.count("SELECT count(*) FROM users WHERE keycloak_sub = 'sub'").await, 1);
+    assert_eq!(old.count("SELECT count(*) FROM notification_reads").await, 1, "a read broadcast stays read");
+    assert_eq!(old.count(SHAPE).await, new.count(SHAPE).await, "the same schema as a new database");
+    old.end().await;
+    new.end().await;
+}
+
+test!(parallel_correct_flags_are_paid_once, test, {
+    let (author, student) = (test.person("author", "faculty").await, test.person("student", "student").await);
+    let id = test.challenge(&author, "Race", json!({})).await;
+    let badge: seed::Badge = serde_json::from_value(json!({
+        "code": "first_solve", "name": "First", "description": "d", "icon": "x",
+        "criteria": {"code": "first_solve", "value": 1},
+    }))
+    .unwrap();
+    seed::run(&test.db, &[], &[badge], &[]).await.unwrap();
+    let flag = FlagSubmit { flag: " IIC{right} ".into(), lab_id: None };
+    let results = join_all((0..10).map(|_| submissions::submit(&test.db, &student, id, &flag))).await;
+    let points: i32 =
+        results.into_iter().map(|result| result.unwrap()).filter(|r| !r.already_solved).map(|r| r.points).sum();
+    assert_eq!(points, 100);
+    assert_eq!(submissions::stats(&test.db, student.id).await.unwrap().points, 100);
+    assert_eq!(test.count("SELECT count(*) FROM user_badges").await, 1, "the badge for the first solve, once");
+});
+
+test!(parallel_launches_stay_within_the_limit, test, {
+    let (author, student) = (test.person("author", "faculty").await, test.person("student", "student").await);
+    let mut ids = Vec::new();
+    for i in 0..5 {
+        ids.push(test.lab_challenge(&author, &format!("Box {i}")).await);
+    }
+    let labs = test.labs();
+    let limit = usize::try_from(test.settings.labs.max_instances_per_user).unwrap();
+    // Every challenge twice: the second launch of the same one must return the first.
+    let requests = ids.iter().chain(&ids).map(|id| labs.launch(&student, *id, false, None));
+    let results: Vec<Result<_>> = join_all(requests).await;
+    let refused = results.iter().filter_map(|result| result.as_ref().err());
+    assert!(refused.clone().count() > 0 && refused.into_iter().all(|error| error.kind == Kind::Conflict));
+    let active = labs::mine(&test.db, student.id).await.unwrap();
+    assert_eq!(active.len(), limit);
+
+    // A stopped lab makes room. Its reset needs the room again.
+    let first = active[0].id;
+    labs.stop(&student, first).await.unwrap();
+    let missing = ids.iter().find(|id| !active.iter().any(|lab| lab.challenge_id == **id)).unwrap();
+    labs.launch(&student, *missing, false, None).await.unwrap();
+    assert_eq!(labs.reset(&student, first).await.unwrap_err().kind, Kind::Conflict);
+});
+
+test!(a_queued_lab_is_created_by_exactly_one_worker, test, {
+    let (author, student) = (test.person("author", "faculty").await, test.person("student", "student").await);
+    let box_id = test.lab_challenge(&author, "Queued").await;
+    let bad =
+        test.challenge(&author, "Broken", json!({"environment_type": "docker", "lab_config": {"image": "fail"}})).await;
+    let labs = test.labs();
+    let lab = labs.launch(&student, box_id, true, Some("key")).await.unwrap();
+    let again = labs.launch(&student, box_id, true, Some("key")).await.unwrap();
+    assert_eq!((lab.id, lab.status.as_str()), (again.id, "queued"));
+    let worked = join_all((0..4).map(|_| labs.work())).await;
+    assert_eq!(worked.into_iter().filter(|done| *done.as_ref().unwrap()).count(), 1);
+    assert_eq!(labs::get(&test.db, lab.id).await.unwrap().status, "running");
+
+    let broken = labs.launch(&student, bad, true, None).await.unwrap();
+    assert!(labs.work().await.unwrap());
+    let broken = labs::get(&test.db, broken.id).await.unwrap();
+    assert_eq!(broken.status, "failed");
+    assert!(broken.error_message.is_some());
+    assert!(!labs.work().await.unwrap(), "a failed job is not repeated");
+
+    // An ended lab takes its waiting job along.
+    let waiting = labs.launch(&student, bad, true, None).await.unwrap();
+    let admin = test.person("boss", "lab_admin").await;
+    labs.terminate(&admin, waiting.id).await.unwrap();
+    assert!(!labs.work().await.unwrap());
+});
+
+test!(the_sweep_ends_overdue_and_stuck_labs, test, {
+    let (author, student) = (test.person("author", "faculty").await, test.person("student", "student").await);
+    let one = test.lab_challenge(&author, "Overdue").await;
+    let two = test.lab_challenge(&author, "Stuck").await;
+    let labs = test.labs();
+    let overdue = labs.launch(&student, one, false, None).await.unwrap().id;
+    let stuck = labs.launch(&student, two, false, None).await.unwrap().id;
+    assert_eq!(labs.sweep().await.unwrap(), 0);
+    test.sql(&format!("UPDATE lab_instances SET expires_at = now() - interval '1 second' WHERE id = '{overdue}'"))
+        .await;
+    test.sql(&format!(
+        "UPDATE lab_instances SET status = 'resetting', updated_at = now() - interval '1 day' WHERE id = '{stuck}'"
+    ))
+    .await;
+    assert_eq!(labs.sweep().await.unwrap(), 2);
+    assert_eq!(labs::get(&test.db, overdue).await.unwrap().status, "expired");
+    assert_eq!(labs::get(&test.db, stuck).await.unwrap().status, "failed");
+    assert_eq!(labs.sweep().await.unwrap(), 0);
+});
+
+#[derive(Default)]
+struct Peers(Mutex<Vec<(String, String)>>);
+impl PeerServer for Peers {
+    async fn install(&self, key: &str, ip: &str) -> Result<()> {
+        let mut peers = self.0.lock().unwrap();
+        peers.retain(|(known, _)| known != key);
+        peers.push((key.into(), ip.into()));
+        Ok(())
+    }
+    async fn remove(&self, key: &str, _: &str) -> Result<()> {
+        self.0.lock().unwrap().retain(|(known, _)| known != key);
+        Ok(())
+    }
+}
+
+test!(vpn_addresses_are_unique_and_free_again_after_use, test, {
+    let server = Peers::default();
+    let mut people = Vec::new();
+    for i in 0..6 {
+        people.push(test.person(&format!("p{i}"), "student").await);
+    }
+    let keys: Vec<String> = people.iter().map(|_| generate_keypair().1).collect();
+    let registered =
+        join_all(people.iter().zip(&keys).map(|(who, key)| vpn::register(&test.db, who, Some(&server), Some(key))))
+            .await;
+    let mut addresses: Vec<String> = registered.into_iter().map(|peer| peer.unwrap().0.allocated_ip).collect();
+    addresses.sort();
+    addresses.dedup();
+    assert_eq!((addresses.len(), server.0.lock().unwrap().len()), (6, 6));
+
+    // Every address was used once. Only a revoked one can be given out again.
+    let owner = people[0].id;
+    let old = addresses.iter().map(|ip| format!("'{ip}'")).collect::<Vec<_>>().join(", ");
+    test.sql(&format!(
+        "INSERT INTO vpn_peers (id, user_id, public_key, allocated_ip, is_active)
+         SELECT gen_random_uuid(), '{owner}', 'old-' || n, '10.200.0.' || n, false FROM generate_series(2, 254) AS n
+         WHERE '10.200.0.' || n NOT IN ({old})"
+    ))
+    .await;
+    vpn::revoke(&test.db, &people[0], Some(&server)).await.unwrap();
+    assert_eq!(server.0.lock().unwrap().len(), 5);
+    let (again, new) = vpn::register(&test.db, &people[0], Some(&server), Some(&keys[0])).await.unwrap();
+    let active = test.count("SELECT count(DISTINCT allocated_ip) FROM vpn_peers WHERE is_active").await;
+    assert!(new && active == 6, "{} is used twice", again.allocated_ip);
+
+    // After a restart the interface is empty, and one peer is over its time.
+    server.0.lock().unwrap().clear();
+    let late = people[1].id;
+    test.sql(&format!("UPDATE vpn_peers SET expires_at = now() - interval '1 day' WHERE user_id = '{late}'")).await;
+    vpn::reconcile(&test.db, &server).await.unwrap();
+    assert_eq!(server.0.lock().unwrap().len(), 5);
+    assert!(vpn::active(&test.db, late).await.unwrap().is_none());
+});
+
+test!(a_broadcast_is_read_by_each_person_alone, test, {
+    let organizer = test.person("organizer", "competition_organizer").await;
+    let (one, two) = (test.person("one", "student").await, test.person("two", "student").await);
+    let start = notifications::now(&test.db).await.unwrap();
+    let data: AnnouncementCreate = serde_json::from_value(json!({"title": "Hello", "body": "All"})).unwrap();
+    notifications::announce(&test.db, &organizer, data).await.unwrap();
+    assert_eq!(notifications::since(&test.db, start).await.unwrap().len(), 1);
+    let list = notifications::list(&test.db, one.id, 10).await.unwrap();
+    assert_eq!((list.unread_count, list.items.len()), (1, 1));
+    assert!(notifications::mark_read(&test.db, one.id, list.items[0].id).await.unwrap().is_read);
+    assert_eq!(notifications::list(&test.db, one.id, 10).await.unwrap().unread_count, 0);
+    assert_eq!(notifications::list(&test.db, two.id, 10).await.unwrap().unread_count, 1);
+});
+
+test!(competitions_move_on_time_and_count_only_their_own_time, test, {
+    let organizer = test.person("organizer", "competition_organizer").await;
+    let author = test.person("author", "faculty").await;
+    let (early, late) = (test.person("early", "student").await, test.person("late", "student").await);
+    let challenge = test.challenge(&author, "Counted", json!({})).await;
+    let now = Utc::now();
+    let data: CompetitionCreate = serde_json::from_value(json!({
+        "title": "Cup", "start_at": now + TimeDelta::hours(1), "end_at": now + TimeDelta::hours(2),
+    }))
+    .unwrap();
+    let id = competitions::create(&test.db, &organizer, data).await.unwrap().summary.id;
+    let add: CompetitionChallengeAdd = serde_json::from_value(json!({"challenge_id": challenge})).unwrap();
+    competitions::add_challenge(&test.db, &organizer, id, &add).await.unwrap();
+    competitions::transition(&test.db, &organizer, id, Action::StartRegistration).await.unwrap();
+    for who in [&early, &late] {
+        competitions::register(&test.db, who, id).await.unwrap();
+    }
+    competitions::transition(&test.db, &organizer, id, Action::Schedule).await.unwrap();
+    assert_eq!(competitions::advance_due(&test.db).await.unwrap(), 0);
+    test.sql("UPDATE competitions SET start_at = now() - interval '2 hours'").await;
+    let moved = join_all((0..3).map(|_| competitions::advance_due(&test.db))).await;
+    assert_eq!(moved.into_iter().map(|count| count.unwrap()).sum::<usize>(), 1, "one process starts it");
+
+    let flag = FlagSubmit { flag: "IIC{right}".into(), lab_id: None };
+    submissions::submit(&test.db, &early, challenge, &flag).await.unwrap();
+    test.sql("UPDATE submissions SET created_at = now() - interval '90 minutes'").await;
+    submissions::submit(&test.db, &late, challenge, &flag).await.unwrap();
+    test.sql("UPDATE competitions SET end_at = now() - interval '1 hour'").await;
+    assert_eq!(competitions::advance_due(&test.db).await.unwrap(), 1);
+    let board = competitions::leaderboard(&test.db, id, 10).await.unwrap();
+    let points: Vec<_> =
+        board.items.iter().filter(|entry| entry.points > 0).map(|entry| entry.display_name.clone()).collect();
+    assert_eq!(points, ["early"]);
+});

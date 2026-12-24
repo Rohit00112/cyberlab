@@ -1,0 +1,26 @@
+[package]
+name = "cyberlab-cli"
+description = "Administration: migrations, catalogue, settings check, OpenAPI file, Proxmox tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "cyberlab"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+cyberlab-api.workspace = true
+cyberlab-common.workspace = true
+cyberlab-domain.workspace = true
+cyberlab-labs.workspace = true
+cyberlab-store.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+tokio.workspace = true

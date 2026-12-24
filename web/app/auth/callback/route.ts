@@ -1,41 +1,26 @@
-import { NextRequest, NextResponse } from "next/server";
-
+import { NextResponse, type NextRequest } from "next/server";
 import {
-  STATE_COOKIE,
-  PKCE_COOKIE,
-  exchangeCodeForTokens,
-  cookieOptions,
+  FLOW_COOKIE, REFRESH_AGE, REFRESH_COOKIE, Refused, cookieOptions, exchangeCode, readFlow, webOrigin,
 } from "@/lib/auth/server";
 
 export async function GET(request: NextRequest) {
-  const url = request.nextUrl;
-  const code = url.searchParams.get("code");
-  const state = url.searchParams.get("state");
-  const error = url.searchParams.get("error");
-
-  const expectedState = request.cookies.get(STATE_COOKIE)?.value;
-  const verifier = request.cookies.get(PKCE_COOKIE)?.value;
-
-  const response = NextResponse.redirect(url.origin + "/dashboard");
-  const clear = { ...cookieOptions, maxAge: -1 };
-
-  if (error || !code || !state || state !== expectedState || !verifier) {
-    response.cookies.set(STATE_COOKIE, "", clear);
-    response.cookies.set(PKCE_COOKIE, "", clear);
-    return NextResponse.redirect(url.origin + "/auth/error");
-  }
-
+  const query = request.nextUrl.searchParams;
+  const flow = readFlow(request.cookies.get(FLOW_COOKIE)?.value);
+  const leave = (path: string) => {
+    const response = NextResponse.redirect(webOrigin + path);
+    response.cookies.set(FLOW_COOKIE, "", { ...cookieOptions, maxAge: 0 });
+    return response;
+  };
+  const code = query.get("code");
+  if (!code || !flow || query.get("state") !== flow.state) return leave("/auth/error");
   try {
-    const tokens = await exchangeCodeForTokens(code, verifier);
-    response.cookies.set("cyberlab_refresh", tokens.refresh_token, {
-      ...cookieOptions,
-      maxAge: 7 * 24 * 3600,
-    });
-  } catch {
-    return NextResponse.redirect(url.origin + "/auth/error");
+    const tokens = await exchangeCode(code, flow.verifier);
+    if (!tokens.refresh_token) return leave("/auth/error");
+    const response = leave(flow.next);
+    response.cookies.set(REFRESH_COOKIE, tokens.refresh_token, { ...cookieOptions, maxAge: REFRESH_AGE });
+    return response;
+  } catch (error) {
+    console.error("sign-in failed:", error);
+    return leave(error instanceof Refused ? "/auth/error" : "/auth/error?reason=unavailable");
   }
-
-  response.cookies.set(STATE_COOKIE, "", clear);
-  response.cookies.set(PKCE_COOKIE, "", clear);
-  return response;
 }

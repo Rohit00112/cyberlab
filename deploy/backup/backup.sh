@@ -11,13 +11,17 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DEST="$REPO_ROOT/deploy/backup/archives/$STAMP"
+# The archive holds secrets and personal data.
+umask 077
 mkdir -p "$DEST"
 
 cd "$REPO_ROOT"
 
 echo "-> dumping PostgreSQL databases"
-docker compose exec -T postgres pg_dump -U cyberlab -Fc cyberlab >"$DEST/cyberlab.dump"
-docker compose exec -T postgres pg_dump -U cyberlab -Fc keycloak >"$DEST/keycloak.dump"
+# The container knows the name of the database owner (POSTGRES_USER).
+for db in cyberlab keycloak; do
+    docker compose exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" -Fc "$0"' "$db" >"$DEST/$db.dump"
+done
 
 echo "-> configuration & challenge definitions"
 tar -czf "$DEST/config.tgz" \
@@ -28,7 +32,7 @@ tar -czf "$DEST/config.tgz" \
 
 if [ -d data/research ]; then
     echo "-> research artifacts"
-    tar -czf "$DEST/research.tgz" -C "$REPO_ROOT" data/research 2>/dev/null || true
+    tar -czf "$DEST/research.tgz" -C "$REPO_ROOT" data/research
 fi
 
 echo "-> done: $DEST"

@@ -1,5 +1,6 @@
 {
   "realm": "cyberlab",
+  "displayName": "IIC CyberLab",
   "loginTheme": "cyberlab",
   "accountTheme": "keycloak.v2",
   "enabled": true,
@@ -8,7 +9,8 @@
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
-  "sslRequired": "none",
+  "sslRequired": "external",
+  "bruteForceProtected": true,
   "accessTokenLifespan": 600,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 28800,
