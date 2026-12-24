@@ -17,6 +17,8 @@ Source: section 16 of [PROJECT_SPEC](../PROJECT_SPEC.md) and the test files. Thi
 
 A suite that needs a setting which is missing says `skipped` and passes. CI sets all of them.
 
+The full-stack tests run in parallel against one Keycloak. Never enter a wrong password for a real account in them: two within about a second lock the account for a minute, and another test then cannot sign in. Use a name that does not exist. A test must also not rely on data that another test creates.
+
 ## Parts that the suites share
 
 | File | Purpose |

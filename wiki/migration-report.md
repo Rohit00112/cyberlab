@@ -34,7 +34,7 @@ Removed: `legacy/`, `crates/security-core`, their database roles and settings. C
 | Browser tests | 30 of 30 pass. Every screen passes the axe rules for WCAG 2.2 AA in both themes at three widths |
 | Full stack with real Keycloak and Docker | 4 of 4 pass: sign-in pages, a lab from launch to expiry, sign-out, administrator |
 | Known vulnerabilities | None in 315 Rust and all website packages. Before: 33 in the website, 4 of them critical. Two notices "unmaintained" are accepted (O11) |
-| CI on GitHub | All 5 jobs pass at commit `e8a6836` ([run](https://github.com/Rohit00112/cyberlab/actions/runs/51570414025)). The first run failed in the full-stack job, because it installed the website packages after the stack had started |
+| CI on GitHub | All 5 jobs pass at commit `e8a6836` ([run](https://github.com/Rohit00112/cyberlab/actions/runs/51570414025)). The first run failed in the full-stack job, because it installed the website packages after the stack had started. The [first run on `main`](https://github.com/Rohit00112/cyberlab/actions/runs/51574467627) failed in the same job, because two parallel tests locked the student account in Keycloak; the tests were corrected |
 
 Production stack, run on this computer behind Caddy with TLS from a local authority:
 

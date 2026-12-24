@@ -22,7 +22,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(page.locator("#kc-header-wrapper")).toContainText("IIC CyberLab");
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0].target.join(" ")}`)).toEqual([]);
-    await page.locator("#username").fill("student");
+    // Nobody has this name. Two wrong passwords for a real account within a second lock it for a minute.
+    await page.locator("#username").fill(`nobody-${colorScheme}`);
     await page.locator("#password").fill("wrong");
     await page.locator("#kc-login").click();
     await expect(page.locator("#input-error-username, #input-error")).toBeVisible();
@@ -77,5 +78,6 @@ test("a student signs in, solves a real lab with its own flag, and the lab ends"
 test("an administrator from Keycloak has every permission", async ({ page }) => {
   await signIn(page, "admin", "/admin/users");
   await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
-  await expect(page.getByRole("row", { name: /student/i }).first()).toBeVisible();
+  // Their own row: other people appear only after their first sign-in.
+  await expect(page.getByRole("row", { name: /admin@/i })).toBeVisible();
 });
