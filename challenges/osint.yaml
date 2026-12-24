@@ -4,13 +4,13 @@
   instructions: |
     A photo shows a distinctive mountain panorama with a tall flagpole in the left
     foreground. Identify the location, then submit the flag spelling the nearby map
-    grid reference given in the challenge briefing (IIC{grid-NNNNNNNNN}).
+    grid reference given in the challenge briefing (RW{grid-NNNNNNNNN}).
   category: OSINT
   difficulty: beginner
   points: 150
   estimated_minutes: 30
-  flag: IIC{osint-panorama}
-  flag_format: IIC{...}
+  flag: RW{osint-panorama}
+  flag_format: RW{...}
   environment_type: none
   skills: [Reverse image search, Geography, Photo context]
   prerequisites: []
@@ -29,8 +29,8 @@
   difficulty: intermediate
   points: 220
   estimated_minutes: 35
-  flag: IIC{osint-city}
-  flag_format: IIC{...}
+  flag: RW{osint-city}
+  flag_format: RW{...}
   environment_type: none
   skills: [Username correlation, Profile stitching, Search]
   prerequisites: []

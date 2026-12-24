@@ -2,11 +2,12 @@
 use crate::db::{Db, Sql};
 use cyberlab_domain::{Error, Result};
 
-const MIGRATIONS: [(i32, &str, &str); 4] = [
+const MIGRATIONS: [(i32, &str, &str); 5] = [
     (1, "baseline", include_str!("../../../migrations/0001_baseline.sql")),
     (2, "repair_provisioning_jobs", include_str!("../../../migrations/0002_repair_provisioning_jobs.sql")),
     (3, "notification_reads", include_str!("../../../migrations/0003_notification_reads.sql")),
     (4, "reuse_vpn_addresses", include_str!("../../../migrations/0004_reuse_vpn_addresses.sql")),
+    (5, "challenge_allow_reset", include_str!("../../../migrations/0005_challenge_allow_reset.sql")),
 ];
 
 /// The last revision of the Python service. Its schema equals migration 1.

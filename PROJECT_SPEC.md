@@ -1,4 +1,4 @@
-# IIC CyberLab: project specification
+# Rangeway: project specification
 
 > **Status 2026-12-24.** Carried out. Evidence for each task: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Result, measurements and what remains: [migration report](wiki/migration-report.md).
 
@@ -8,7 +8,7 @@ Labels used here: **Source** (brief, PRD or code), **Decided** (by the owner, da
 
 ## 1. Overview and objectives
 
-IIC CyberLab is the cybersecurity training platform of Itahari International College. Students solve challenges, run isolated labs, join competitions and build a skill profile. Faculty write the content and read analytics. Researchers export pseudonymized data.
+Rangeway is an isolated cybersecurity training platform. Students solve challenges, run isolated labs, join competitions and build a skill profile. Faculty write the content and read analytics. Researchers export pseudonymized data.
 
 | ID | Objective |
 | --- | --- |

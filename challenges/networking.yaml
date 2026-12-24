@@ -8,8 +8,8 @@
   difficulty: beginner
   points: 75
   estimated_minutes: 10
-  flag: IIC{ack}
-  flag_format: IIC{...}
+  flag: RW{ack}
+  flag_format: RW{...}
   environment_type: none
   skills: [TCP/IP, Packet basics]
   prerequisites: []
@@ -27,8 +27,8 @@
   difficulty: intermediate
   points: 200
   estimated_minutes: 25
-  flag: IIC{dns-hijack-cache}
-  flag_format: IIC{...}
+  flag: RW{dns-hijack-cache}
+  flag_format: RW{...}
   environment_type: none
   skills: [DNS, Packet basics]
   prerequisites: [What DNS does]

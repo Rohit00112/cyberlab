@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "IIC CyberLab API",
+    "title": "Rangeway API",
     "description": "Errors have the form `{\"detail\": …}`.",
     "license": {
       "name": "MIT",
@@ -118,6 +118,49 @@
               }
             }
           },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/admin/challenges/{challenge_id}/reset": {
+      "post": {
+        "tags": [
+          "challenges"
+        ],
+        "summary": "Resets one learner's or every learner's progress on a challenge, regardless of `allow_reset`.",
+        "operationId": "admin_reset_challenge",
+        "parameters": [
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeResetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResetOut"
+                }
+              }
+            }
+          },
+          "403": {},
           "404": {}
         }
       }
@@ -1273,6 +1316,41 @@
             }
           },
           "404": {}
+        }
+      }
+    },
+    "/api/v1/challenges/{challenge_id}/reset": {
+      "post": {
+        "tags": [
+          "challenges"
+        ],
+        "summary": "Resets the caller's own solved challenge when an admin enabled `allow_reset` on it.",
+        "operationId": "reset_my_challenge",
+        "parameters": [
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResetOut"
+                }
+              }
+            }
+          },
+          "403": {},
+          "404": {},
+          "409": {},
+          "429": {}
         }
       }
     },
@@ -3970,6 +4048,9 @@
           "difficulty"
         ],
         "properties": {
+          "allow_reset": {
+            "type": "boolean"
+          },
           "category": {
             "type": "string"
           },
@@ -4153,12 +4234,16 @@
           "hints_revealed",
           "hint_penalty",
           "environment_type",
+          "allow_reset",
           "status",
           "version",
           "created_at",
           "updated_at"
         ],
         "properties": {
+          "allow_reset": {
+            "type": "boolean"
+          },
           "author": {
             "oneOf": [
               {
@@ -4367,6 +4452,50 @@
           }
         }
       },
+      "ChallengeResetIn": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Resets only this learner when set, or every learner on the challenge when omitted."
+          }
+        }
+      },
+      "ChallengeResetOut": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "submissions_removed",
+          "hints_removed"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hints_removed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "submissions_removed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "ChallengeShot": {
         "type": "object",
         "required": [
@@ -4429,6 +4558,12 @@
         "type": "object",
         "description": "Absent fields stay unchanged. Status changes only through the publish action.",
         "properties": {
+          "allow_reset": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "category": {
             "type": [
               "string",

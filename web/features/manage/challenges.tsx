@@ -6,7 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
 import { Confirm } from "@/components/ui/dialog";
-import { Field, FormError, Input, Select, Textarea } from "@/components/ui/field";
+import { Checkbox, Field, FormError, Input, Select, Textarea } from "@/components/ui/field";
 import { PageHeader, Section } from "@/components/ui/page";
 import { Empty, Load, Skeleton } from "@/components/ui/states";
 import { Cell, Head, Table } from "@/components/ui/table";
@@ -64,7 +64,7 @@ function Row({ challenge }: { challenge: Challenge }) {
       <Cell><Category name={challenge.category} className="whitespace-nowrap" /></Cell>
       <Cell><Difficulty level={challenge.difficulty} /></Cell>
       <Cell right>{number(challenge.points)}</Cell>
-      <Cell><Status status={challenge.status} /></Cell>
+      <Cell><span className="flex flex-wrap items-center gap-1.5"><Status status={challenge.status} />{challenge.allow_reset ? <Tag tone="info">Resettable</Tag> : null}</span></Cell>
       <Cell>
         <span className="flex justify-end gap-2">
           {can("challenge.publish") ? <Button size="sm" disabled={busy} onClick={() => void change(published ? "draft" : "published")} aria-label={`${published ? "Unpublish" : "Publish"} ${challenge.title}`}>{published ? "Unpublish" : "Publish"}</Button> : null}
@@ -221,6 +221,7 @@ function ChallengeForm({ challenge, onSaved }: { challenge?: Challenge; onSaved:
         environment_type: environment,
         template_version_id: environment === "docker" ? (effectiveVersionId || null) : null,
         lab_config: environment === "docker" && Object.keys(config).length > 0 ? config : null,
+        allow_reset: form.checked("allow_reset"),
         ...(flag ? { flag } : {}),
       };
       const saved = await run(
@@ -249,8 +250,16 @@ function ChallengeForm({ challenge, onSaved }: { challenge?: Challenge; onSaved:
             <Input name="flag" className="font-mono" autoComplete="off" spellCheck={false} />
           </Field>
           <Field label="Points"><Input type="number" name="points" min={0} defaultValue={challenge?.points ?? 100} required /></Field>
-          <Field label="Format shown to people" optional className="sm:col-span-2"><Input name="flag_format" className="font-mono" placeholder="IIC{...}" maxLength={120} defaultValue={challenge?.flag_format ?? ""} /></Field>
+          <Field label="Format shown to people" optional className="sm:col-span-2"><Input name="flag_format" className="font-mono" placeholder="RW{...}" maxLength={120} defaultValue={challenge?.flag_format ?? ""} /></Field>
           <Field label="Points lost per hint"><Input type="number" name="hint_penalty" min={0} defaultValue={challenge?.hint_penalty ?? 0} /></Field>
+          <Checkbox
+            name="allow_reset"
+            defaultChecked={challenge?.allow_reset ?? false}
+            hint="When enabled, learners who solved this challenge can reset their own progress and solve it again."
+            className="sm:col-span-3"
+          >
+            Allow learners to reset after solving
+          </Checkbox>
         </div>
         <h3 className="mt-6 mb-3">Hints</h3>
         <HintFields initial={challenge?.hints ?? []} />
@@ -300,6 +309,64 @@ export function NewChallenge() {
   );
 }
 
+function AdminResetSection({ challenge }: { challenge: Challenge }) {
+  const can = useCan();
+  const { busy, run } = useAction();
+  const [userId, setUserId] = useState("");
+  const [asking, setAsking] = useState(false);
+  const users = useApi(can("user.view") ? "/api/v1/users" : null, { query: { limit: 200 } });
+  const selected = users.data?.find((u) => u.id === userId);
+  const targetLabel = selected ? (selected.display_name ?? selected.email ?? selected.id) : "all learners";
+  const reset = async () => {
+    await run(
+      () => ok(api.POST("/api/v1/admin/challenges/{challenge_id}/reset", {
+        ...at(challenge.id),
+        body: { user_id: userId || null },
+      })),
+      {
+        done: `Progress reset for ${targetLabel}`,
+        refresh: ["/challenges", "/submissions", "/labs", "/admin/labs"],
+      },
+    );
+    setAsking(false);
+  };
+  return (
+    <Section
+      title="Reset learner progress"
+      note="Clears submissions, revealed hints, and points earned on this challenge, and closes active labs. Works even when self-reset is turned off."
+      className="max-w-3xl border-t border-line pt-8"
+    >
+      <div className="flex flex-wrap items-end gap-3">
+        {can("user.view") ? (
+          <Field label="Learner" className="w-72">
+            <Select value={userId} onChange={(event) => setUserId(event.target.value)}>
+              <option value="">All learners</option>
+              {(users.data ?? []).map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.display_name ?? person.email ?? person.id}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+        <Button variant="danger" disabled={busy} onClick={() => setAsking(true)}>
+          Reset progress
+        </Button>
+      </div>
+      <Confirm
+        open={asking}
+        onOpenChange={setAsking}
+        title={`Reset progress for ${targetLabel}?`}
+        action="Reset progress"
+        busy={busy}
+        onConfirm={() => void reset()}
+      >
+        All submissions, revealed hints, and points earned on “{challenge.title}” for {targetLabel} are deleted, and any active labs for this challenge are closed. This cannot be undone.
+      </Confirm>
+    </Section>
+  );
+}
+
 export function EditChallenge({ id }: { id: string }) {
   const router = useRouter();
   const challenge = useApi("/api/v1/challenges/{challenge_id}", { path: { challenge_id: id } });
@@ -310,6 +377,7 @@ export function EditChallenge({ id }: { id: string }) {
           <>
             <PageHeader back={back} title={data.title} actions={<><Status status={data.status} /><LinkButton href={`/challenges/${id}`}>Open its page</LinkButton><StatusActions challenge={data} /></>}>Version {data.version}</PageHeader>
             <ChallengeForm key={data.version} challenge={data} onSaved={() => router.push("/admin/challenges")} />
+            <AdminResetSection challenge={data} />
           </>
         )}
       </Load>

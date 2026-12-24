@@ -8,8 +8,8 @@
   difficulty: beginner
   points: 100
   estimated_minutes: 20
-  flag: IIC{spoofed-domain}
-  flag_format: IIC{...}
+  flag: RW{spoofed-domain}
+  flag_format: RW{...}
   environment_type: none
   skills: [Email headers, Phishing analysis, SPF/DKIM awareness]
   prerequisites: []
@@ -22,13 +22,13 @@
   instructions: |
     A server export contains /var/log/auth.log. An attacker hammered accounts; one
     of them eventually succeeded. Identify the successes interleaved with failures
-    and submit the flag embedding the compromised username (IIC{compromised-<user>}).
+    and submit the flag embedding the compromised username (RW{compromised-<user>}).
   category: Blue Team
   difficulty: intermediate
   points: 220
   estimated_minutes: 30
-  flag: IIC{log-triage-ok}
-  flag_format: IIC{...}
+  flag: RW{log-triage-ok}
+  flag_format: RW{...}
   environment_type: none
   skills: [Log analysis, Incident response, grep]
   prerequisites: [Reading logs]

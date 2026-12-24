@@ -33,6 +33,14 @@ pub struct HintRevealOut {
     pub hints_revealed: i64,
 }
 
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ChallengeResetOut {
+    pub challenge_id: Uuid,
+    pub user_id: Option<Uuid>,
+    pub submissions_removed: u64,
+    pub hints_removed: u64,
+}
+
 record! {
     pub struct SubmissionOut {
         pub id: Uuid,
@@ -287,6 +295,101 @@ pub async fn reveal_hint(db: &Db, actor: &Actor, challenge_id: Uuid, index: i32)
     }
     tx.commit().await?;
     Ok(HintRevealOut { challenge_id, hints_revealed: count })
+}
+
+/// Clears a learner's solved challenge progress (submissions, hint reveals, and score events)
+/// when the challenge has `allow_reset` enabled.
+pub async fn reset_self(db: &Db, actor: &Actor, challenge_id: Uuid) -> Result<ChallengeResetOut> {
+    let mut client = db.get().await?;
+    let tx = client.transaction().await?;
+    tx.scalar::<Uuid>("SELECT id FROM users WHERE id = $1 FOR UPDATE", &[&actor.id]).await?;
+    let (slug, status, allow_reset): (String, String, bool) = tx
+        .opt("SELECT slug, status, allow_reset FROM challenges WHERE id = $1 FOR UPDATE", &[&challenge_id])
+        .await?
+        .ok_or_else(not_found)?;
+    if status != "published" {
+        return Err(not_found());
+    }
+    if !allow_reset {
+        return Err(Error::forbidden("Reset is not enabled for this challenge"));
+    }
+    let solved: bool = tx
+        .scalar(
+            "SELECT EXISTS (SELECT 1 FROM submissions WHERE challenge_id = $1 AND user_id = $2 AND is_correct)",
+            &[&challenge_id, &actor.id],
+        )
+        .await?;
+    if !solved {
+        return Err(Error::conflict("Challenge has not been solved yet"));
+    }
+    let submissions_removed =
+        tx.run("DELETE FROM submissions WHERE challenge_id = $1 AND user_id = $2", &[&challenge_id, &actor.id]).await?;
+    let hints_removed = tx
+        .run("DELETE FROM hint_reveals WHERE challenge_id = $1 AND user_id = $2", &[&challenge_id, &actor.id])
+        .await?;
+    tx.run("DELETE FROM score_events WHERE challenge_id = $1 AND user_id = $2", &[&challenge_id, &actor.id]).await?;
+    actor
+        .audit(
+            &tx,
+            "challenge.reset",
+            &slug,
+            Some(json!({"submissions_removed": submissions_removed, "hints_removed": hints_removed})),
+        )
+        .await?;
+    tx.commit().await?;
+    Ok(ChallengeResetOut { challenge_id, user_id: Some(actor.id), submissions_removed, hints_removed })
+}
+
+/// Clears progress for one learner (`Some(user_id)`) or every learner (`None`) on a challenge.
+/// Admins and challenge editors can run this regardless of `allow_reset`.
+pub async fn reset_admin(
+    db: &Db,
+    actor: &Actor,
+    challenge_id: Uuid,
+    user_id: Option<Uuid>,
+) -> Result<ChallengeResetOut> {
+    let mut client = db.get().await?;
+    let tx = client.transaction().await?;
+    let (slug, submissions_removed, hints_removed) = if let Some(uid) = user_id {
+        if tx.run("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", &[&uid]).await? == 0 {
+            return Err(Error::not_found("User not found"));
+        }
+        let slug: String = tx
+            .column("SELECT slug FROM challenges WHERE id = $1 FOR UPDATE", &[&challenge_id])
+            .await?
+            .pop()
+            .ok_or_else(not_found)?;
+        let subs =
+            tx.run("DELETE FROM submissions WHERE challenge_id = $1 AND user_id = $2", &[&challenge_id, &uid]).await?;
+        let hints =
+            tx.run("DELETE FROM hint_reveals WHERE challenge_id = $1 AND user_id = $2", &[&challenge_id, &uid]).await?;
+        tx.run("DELETE FROM score_events WHERE challenge_id = $1 AND user_id = $2", &[&challenge_id, &uid]).await?;
+        (slug, subs, hints)
+    } else {
+        let slug: String = tx
+            .column("SELECT slug FROM challenges WHERE id = $1 FOR UPDATE", &[&challenge_id])
+            .await?
+            .pop()
+            .ok_or_else(not_found)?;
+        let subs = tx.run("DELETE FROM submissions WHERE challenge_id = $1", &[&challenge_id]).await?;
+        let hints = tx.run("DELETE FROM hint_reveals WHERE challenge_id = $1", &[&challenge_id]).await?;
+        tx.run("DELETE FROM score_events WHERE challenge_id = $1", &[&challenge_id]).await?;
+        (slug, subs, hints)
+    };
+    actor
+        .audit(
+            &tx,
+            "challenge.reset_admin",
+            &slug,
+            Some(json!({
+                "user_id": user_id,
+                "submissions_removed": submissions_removed,
+                "hints_removed": hints_removed,
+            })),
+        )
+        .await?;
+    tx.commit().await?;
+    Ok(ChallengeResetOut { challenge_id, user_id, submissions_removed, hints_removed })
 }
 
 pub async fn mine(db: &Db, user_id: Uuid, limit: i64) -> Result<Vec<SubmissionOut>> {

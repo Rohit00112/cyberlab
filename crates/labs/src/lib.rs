@@ -274,13 +274,17 @@ impl Labs {
         store::show(&self.db, id, None).await
     }
 
-    /// Expires active labs belonging to a student after they solve a challenge.
-    /// Infrastructure failures are logged so an already-committed solve still succeeds.
+    /// Expires active labs belonging to a student after they solve or reset a challenge.
+    /// Infrastructure failures are logged so an already-committed database action still succeeds.
     pub async fn close_for_challenge(&self, actor: &Actor, challenge_id: Uuid) -> usize {
-        let active = match store::active_for_challenge(&self.db, actor.id, challenge_id).await {
+        self.close_for_user_challenge(actor, actor.id, challenge_id).await
+    }
+
+    pub async fn close_for_user_challenge(&self, actor: &Actor, user_id: Uuid, challenge_id: Uuid) -> usize {
+        let active = match store::active_for_challenge(&self.db, user_id, challenge_id).await {
             Ok(labs) => labs,
             Err(error) => {
-                tracing::warn!(%challenge_id, user = %actor.id, ?error, "could not list active labs after solve");
+                tracing::warn!(%challenge_id, %user_id, ?error, "could not list active labs to close");
                 return 0;
             }
         };
@@ -288,7 +292,25 @@ impl Labs {
         for lab in active {
             match self.expire(actor, lab.id).await {
                 Ok(_) => closed += 1,
-                Err(error) => tracing::warn!(lab = %lab.id, ?error, "could not close lab after solve"),
+                Err(error) => tracing::warn!(lab = %lab.id, ?error, "could not close lab"),
+            }
+        }
+        closed
+    }
+
+    pub async fn close_all_for_challenge(&self, actor: &Actor, challenge_id: Uuid) -> usize {
+        let active = match store::active_all_for_challenge(&self.db, challenge_id).await {
+            Ok(labs) => labs,
+            Err(error) => {
+                tracing::warn!(%challenge_id, ?error, "could not list active labs for challenge reset");
+                return 0;
+            }
+        };
+        let mut closed = 0;
+        for lab in active {
+            match self.expire(actor, lab.id).await {
+                Ok(_) => closed += 1,
+                Err(error) => tracing::warn!(lab = %lab.id, ?error, "could not close lab after challenge reset"),
             }
         }
         closed

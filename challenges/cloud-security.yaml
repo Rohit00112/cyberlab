@@ -9,8 +9,8 @@
   difficulty: beginner
   points: 150
   estimated_minutes: 20
-  flag: IIC{s3-public-bucket}
-  flag_format: IIC{...}
+  flag: RW{s3-public-bucket}
+  flag_format: RW{...}
   environment_type: none
   skills: [Cloud storage, IAM policies, Bucket enumeration]
   prerequisites: [What object storage is]
@@ -28,8 +28,8 @@
   difficulty: intermediate
   points: 230
   estimated_minutes: 25
-  flag: IIC{over-privileged-role}
-  flag_format: IIC{...}
+  flag: RW{over-privileged-role}
+  flag_format: RW{...}
   environment_type: none
   skills: [IAM, Least privilege, Policy review]
   prerequisites: [Basic IAM concepts]

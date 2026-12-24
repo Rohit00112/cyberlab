@@ -19,7 +19,7 @@ const json = async (response, status = 200) => {
 async function challenge(extra = {}) {
   const faculty = await person("faculty", "faculty");
   const made = await json(await call(faculty, "/challenges", { method: "POST", body: {
-    title: `Live ${Math.random()}`, description: "d", category: "Linux", difficulty: "beginner", points: 10, flag: "IIC{live}", ...extra,
+    title: `Live ${Math.random()}`, description: "d", category: "Linux", difficulty: "beginner", points: 10, flag: "RW{live}", ...extra,
   } }), 201);
   return json(await call(faculty, `/challenges/${made.id}/publish`, { method: "POST" }));
 }
@@ -74,7 +74,7 @@ test("a suspended person is locked out at once", async () => {
 
 test("a published challenge can be hidden and archived, but only published by its own action", async () => {
   const faculty = await person("faculty", "faculty");
-  const draft = { title: "Hide and seek", description: "d", category: "Linux", difficulty: "beginner", points: 50, flag: "IIC{hide}" };
+  const draft = { title: "Hide and seek", description: "d", category: "Linux", difficulty: "beginner", points: 50, flag: "RW{hide}" };
   const { id } = await json(await call(faculty, "/challenges", { method: "POST", body: draft }), 201);
   const patch = (status) => call(faculty, `/challenges/${id}`, { method: "PATCH", body: { status } });
   assert.deepEqual(await json(await patch("published"), 400), { detail: "Use the dedicated publish action" });

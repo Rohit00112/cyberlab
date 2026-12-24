@@ -54,7 +54,7 @@ const LAB_TIME: Duration = Duration::from_secs(20 * 60);
 const TIME: Duration = Duration::from_secs(30);
 
 #[derive(OpenApi)]
-#[openapi(info(title = "IIC CyberLab API", description = "Errors have the form `{\"detail\": …}`."))]
+#[openapi(info(title = "Rangeway API", description = "Errors have the form `{\"detail\": …}`."))]
 struct Document;
 
 /// All routes with their description.

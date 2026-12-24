@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# IIC CyberLab backup (PRD §51). Backs up the PostgreSQL databases, platform
+# Rangeway backup (PRD §51). Backs up the PostgreSQL databases, platform
 # configuration, challenge definitions, and research artifacts. Lab instances
 # are disposable and deliberately NOT backed up.
 #

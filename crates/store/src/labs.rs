@@ -198,6 +198,11 @@ pub async fn active_for_challenge(db: &Db, user_id: Uuid, challenge_id: Uuid) ->
     Ok(db.get().await?.rows(&sql, &[&user_id, &challenge_id, &&ACTIVE[..]]).await?)
 }
 
+pub async fn active_all_for_challenge(db: &Db, challenge_id: Uuid) -> Result<Vec<Lab>> {
+    let sql = format!("{LAB} WHERE challenge_id = $1 AND status = ANY($2)");
+    Ok(db.get().await?.rows(&sql, &[&challenge_id, &&ACTIVE[..]]).await?)
+}
+
 pub async fn launch(db: &Db, actor: &Actor, request: &LaunchRequest<'_>) -> Result<Launch> {
     let mut client = db.get().await?;
     let tx = client.transaction().await?;

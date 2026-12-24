@@ -1,8 +1,8 @@
-# IIC CyberLab
+# Rangeway
 
 **Learn. Practice. Compete. Defend.**
 
-Cybersecurity training for Itahari International College: challenges with flags and hints, isolated labs, learning paths, competitions, skill analytics and research exports.
+Hands-on cybersecurity range platform: challenges with flags and hints, isolated labs, learning paths, competitions, skill analytics and research exports.
 
 Documentation: [`wiki/`](wiki/README.md). What the platform must do: [PROJECT_SPEC](PROJECT_SPEC.md), based on the [PRD](wiki/source/IIC_CyberLab_Proposal_PRD.md) and the [recorded decisions](wiki/open-decisions.md).
 

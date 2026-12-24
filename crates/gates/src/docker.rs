@@ -19,7 +19,7 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::time::timeout;
 
 const API: &str = "/v1.44";
-const LABEL: &str = "iic.cyberlab.managed";
+const LABEL: &str = "rangeway.managed";
 const MAX_BODY: usize = 64 * 1024;
 const MAX_HEAD: usize = 8 * 1024;
 const MAX_ANSWER: usize = 4 * 1024 * 1024;
@@ -504,7 +504,7 @@ mod tests {
     fn the_requests_of_the_platform_pass() {
         let id = id();
         let network = json!({"Name": NETWORK, "Driver": "bridge", "Internal": true}).to_string();
-        let tar = cyberlab_domain::flags::tar_archive("/flag.txt", "IIC{lab-1234}").unwrap();
+        let tar = cyberlab_domain::flags::tar_archive("/flag.txt", "RW{lab-1234}").unwrap();
         assert!(allowed("GET", "/_ping", ""));
         assert!(allowed("GET", &format!("/v1.44/networks/{NETWORK}"), ""));
         assert!(allowed("DELETE", &format!("/v1.44/networks/{NETWORK}"), ""));

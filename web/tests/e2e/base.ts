@@ -1,7 +1,7 @@
 import { expect, test as base, type Page } from "@playwright/test";
 
 export const demo = JSON.parse(process.env.DEMO ?? "{}") as Record<"notes" | "cookies" | "machine" | "path" | "live" | "team", string>;
-export const FLAG = "IIC{demo_flag}";
+export const FLAG = "RW{demo_flag}";
 export type Who = "student" | "student2" | "faculty" | "organizer" | "labadmin" | "researcher" | "admin";
 
 /** Every test fails on an error in the page, on a broken security policy and on a server error. */

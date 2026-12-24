@@ -31,7 +31,7 @@ async fn a_lab_lives_and_ends_through_the_gate() {
         image: &image,
         network: &network,
         flag_path: "/flag.txt",
-        flag: "IIC{it's \"quoted\" $HOME}",
+        flag: "RW{it's \"quoted\" $HOME}",
     };
     let created = docker.create(&machine).await.unwrap();
     let id = created.provider_ref.as_str();

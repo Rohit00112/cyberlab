@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# IIC CyberLab restore (PRD §52).
+# Rangeway restore (PRD §52).
 #
 #   ./deploy/backup/restore.sh <backup-dir> [--with-accounts]
 #

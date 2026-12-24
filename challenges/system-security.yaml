@@ -9,8 +9,8 @@
   difficulty: intermediate
   points: 275
   estimated_minutes: 35
-  flag: IIC{suid-privesc}
-  flag_format: IIC{...}
+  flag: RW{suid-privesc}
+  flag_format: RW{...}
   environment_type: docker
   lab_config:
     expiry_minutes: 60
@@ -30,8 +30,8 @@
   difficulty: advanced
   points: 300
   estimated_minutes: 40
-  flag: IIC{ssh-key-perms}
-  flag_format: IIC{...}
+  flag: RW{ssh-key-perms}
+  flag_format: RW{...}
   environment_type: docker
   lab_config:
     expiry_minutes: 60

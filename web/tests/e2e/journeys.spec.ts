@@ -10,7 +10,7 @@ test("a student finds a challenge, opens a hint, fails, then solves it", async (
   await page.getByRole("searchbox").fill("cookie");
   await main(page).getByRole("link", { name: "Cookie jar" }).click();
   await expect(page).toHaveURL(/\/challenges\/cookie-jar/);
-  await page.getByLabel("Flag", { exact: true }).fill("IIC{no}");
+  await page.getByLabel("Flag", { exact: true }).fill("RW{no}");
   await page.getByRole("button", { name: "Submit flag" }).click();
   await expect(page.getByLabel("Flag", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await page.getByLabel("Flag", { exact: true }).fill(FLAG);
@@ -83,7 +83,7 @@ test("a teacher writes, publishes, hides and deletes a challenge", async ({ page
   // Without a flag it cannot be published.
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.locator("h2[data-type=bad]", { hasText: "A flag is required before publishing" })).toBeVisible();
-  await page.getByLabel(/^Flag/).fill("IIC{port}");
+  await page.getByLabel(/^Flag/).fill("RW{port}");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL("/admin/challenges");
 

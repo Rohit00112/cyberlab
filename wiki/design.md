@@ -4,7 +4,9 @@ Source: section 17 of [PROJECT_SPEC](../PROJECT_SPEC.md) and the code in `web/`.
 
 ## Idea
 
-The range is a network, and people follow routes through it. The interface therefore speaks the language of transit signs. A route has a colour and a two-letter code. A stop is done, current or ahead. A sign says where you are.
+Rangeway is a network, and learners follow routes through it. The interface speaks the language of transit signs. A route has a colour and a two-letter code. A stop is done, current or ahead. A sign says where you are.
+
+The public landing page (`web/app/page.tsx`) introduces Rangeway with an asymmetric two-column hero pairing a single Signal Yellow primary action with a live-style terminal preview, followed by the ten-discipline `<RangeMap />`, workflow `<RouteLine />`, isolation guarantees, and platform capabilities.
 
 ## Rules
 

@@ -154,7 +154,7 @@ export function ManagePeople() {
 
 /** Written by the API and the worker. The search needs the exact name. */
 const EVENTS = [
-  "auth.logout", "badge.create", "badge.delete", "badge.grant", "badge.update", "challenge.create", "challenge.delete", "challenge.publish", "challenge.update",
+  "auth.logout", "badge.create", "badge.delete", "badge.grant", "badge.update", "challenge.create", "challenge.delete", "challenge.publish", "challenge.reset", "challenge.reset_admin", "challenge.update",
   "competition.auto_transition", "competition.challenge_add", "competition.challenge_remove", "competition.create", "competition.freeze", "competition.register",
   "competition.transition", "competition.unfreeze", "competition.unregister", "competition.update", "hint.reveal", "lab.expire", "lab.expire_auto", "lab.extend", "lab.launch",
   "lab.launch_queued", "lab.provisioning_timeout", "lab.reset", "lab.stop", "lab.terminate", "learning_path.create", "learning_path.step_add", "research.dataset.create",

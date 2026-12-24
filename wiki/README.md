@@ -1,6 +1,6 @@
-# IIC CyberLab technical wiki
+# Rangeway technical wiki
 
-IIC CyberLab is a cybersecurity training platform for Itahari International College: challenges, isolated labs, competitions, skill analytics and research exports. Since 2026-12-24 its backend is Rust and its website is a redesigned Next.js application. The [migration report](migration-report.md) says what was proven and what was not.
+Rangeway is an isolated cybersecurity range platform: challenges, isolated labs, competitions, skill analytics and research exports. Since 2026-12-24 its backend is Rust and its website is a redesigned Next.js application. The [migration report](migration-report.md) says what was proven and what was not.
 
 ## Start here
 

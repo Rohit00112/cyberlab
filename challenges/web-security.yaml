@@ -9,8 +9,8 @@
   difficulty: intermediate
   points: 250
   estimated_minutes: 30
-  flag: IIC{sqli-auth-bypass}
-  flag_format: IIC{...}
+  flag: RW{sqli-auth-bypass}
+  flag_format: RW{...}
   environment_type: docker
   lab_config:
     expiry_minutes: 60
@@ -30,8 +30,8 @@
   difficulty: beginner
   points: 100
   estimated_minutes: 15
-  flag: IIC{x-leak-header}
-  flag_format: IIC{...}
+  flag: RW{x-leak-header}
+  flag_format: RW{...}
   environment_type: none
   skills: [HTTP, Header analysis, cURL]
   prerequisites: [Basics of HTTP]

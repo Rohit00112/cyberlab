@@ -16,9 +16,9 @@ pub fn matches(candidate: &str, expected_hash: &str) -> bool {
     hash(candidate).as_bytes().ct_eq(expected_hash.as_bytes()).into()
 }
 
-/// A flag for one lab session, for example `IIC{lab-5f3a…}`.
+/// A flag for one lab session, for example `RW{lab-5f3a…}`.
 pub fn for_lab() -> String {
-    format!("IIC{{lab-{}}}", random_hex(8))
+    format!("RW{{lab-{}}}", random_hex(8))
 }
 
 /// The flag file is written as root, so its path is limited to plain absolute paths.
@@ -203,17 +203,17 @@ mod tests {
 
     #[test]
     fn surrounding_space_is_ignored() {
-        let expected = hash("IIC{a}");
+        let expected = hash("RW{a}");
         assert_eq!(expected.len(), 64);
-        assert!(matches("  IIC{a}\n", &expected));
-        assert!(!matches("IIC{b}", &expected));
-        assert!(!matches("IIC{a}", ""));
+        assert!(matches("  RW{a}\n", &expected));
+        assert!(!matches("RW{b}", &expected));
+        assert!(!matches("RW{a}", ""));
     }
 
     #[test]
     fn lab_flags_are_unique_and_safe_to_write() {
         assert_ne!(for_lab(), for_lab());
-        assert_eq!(for_lab().len(), 25);
+        assert_eq!(for_lab().len(), 24);
         assert!(valid_path("/root/flag.txt"));
         for bad in ["flag", "/", "/a/../b", "/a\nb", "/dir/"] {
             assert!(!valid_path(bad), "{bad:?}");
@@ -222,14 +222,14 @@ mod tests {
 
     #[test]
     fn flag_tar_round_trips_and_rejects_unsafe_archives() {
-        let simple = tar_archive("/flag.txt", "IIC{it's \"quoted\" $HOME}").unwrap_or_else(|e| panic!("{e}"));
+        let simple = tar_archive("/flag.txt", "RW{it's \"quoted\" $HOME}").unwrap_or_else(|e| panic!("{e}"));
         assert!(verify_flag_tar(&simple).is_ok());
 
-        let nested = tar_archive("/opt/ctf/user/flag.txt", "IIC{nested}").unwrap_or_else(|e| panic!("{e}"));
+        let nested = tar_archive("/opt/ctf/user/flag.txt", "RW{nested}").unwrap_or_else(|e| panic!("{e}"));
         assert!(verify_flag_tar(&nested).is_ok());
 
-        assert!(tar_archive("/a//b/flag.txt", "IIC{bad}").is_err());
-        assert!(tar_archive("../flag.txt", "IIC{bad}").is_err());
+        assert!(tar_archive("/a//b/flag.txt", "RW{bad}").is_err());
+        assert!(tar_archive("../flag.txt", "RW{bad}").is_err());
 
         let mut bad_checksum = simple.clone();
         bad_checksum[0] = b'x';

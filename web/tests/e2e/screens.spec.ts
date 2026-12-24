@@ -21,7 +21,7 @@ async function check(page: Page, path: string) {
   await expect(page.locator(".skeleton")).toHaveCount(0);
   for (const [name, width] of Object.entries(WIDTHS)) {
     await page.setViewportSize({ width, height: 900 });
-    await expect.soft(page, `${path} has a title`).toHaveTitle(/\S+.*CyberLab/);
+    await expect.soft(page, `${path} has a title`).toHaveTitle(/\S+.*Rangeway/);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect.soft(wide, `${path} scrolls sideways on a ${name}`).toBeLessThanOrEqual(0);
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();

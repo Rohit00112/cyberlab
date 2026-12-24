@@ -8,8 +8,8 @@
   difficulty: beginner
   points: 100
   estimated_minutes: 15
-  flag: IIC{buffer-overflow}
-  flag_format: IIC{...}
+  flag: RW{buffer-overflow}
+  flag_format: RW{...}
   environment_type: none
   skills: [C, Buffer handling, Code review]
   prerequisites: [C basics]
@@ -25,8 +25,8 @@
   difficulty: intermediate
   points: 200
   estimated_minutes: 20
-  flag: IIC{format-string-leak}
-  flag_format: IIC{...}
+  flag: RW{format-string-leak}
+  flag_format: RW{...}
   environment_type: none
   skills: [C, Format strings, Code review]
   prerequisites: [C basics]

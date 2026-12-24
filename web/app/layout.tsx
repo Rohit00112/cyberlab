@@ -11,8 +11,8 @@ const sans = Overpass({ subsets: ["latin"], variable: "--font-overpass", display
 const mono = Overpass_Mono({ subsets: ["latin"], variable: "--font-overpass-mono", display: "swap", preload: false });
 
 export const metadata: Metadata = {
-  title: { default: "IIC CyberLab", template: "%s | IIC CyberLab" },
-  description: "The cybersecurity range of IIC: challenges, private lab machines, learning paths and competitions.",
+  title: { default: "Rangeway", template: "%s | Rangeway" },
+  description: "Rangeway is an isolated cybersecurity range: hands-on challenges, private lab machines, learning paths, and live competitions.",
 };
 export const viewport: Viewport = {
   themeColor: [

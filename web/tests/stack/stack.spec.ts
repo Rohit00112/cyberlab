@@ -19,7 +19,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     const page = await (await browser.newContext({ colorScheme, viewport: { width: 390, height: 844 } })).newPage();
     await page.goto("http://localhost:3000/dashboard");
     await expect(page.locator("#kc-login")).toHaveCSS("background-color", colorScheme === "light" ? "rgb(255, 199, 44)" : "rgb(255, 203, 58)");
-    await expect(page.locator("#kc-header-wrapper")).toContainText("IIC CyberLab");
+    await expect(page.locator("#kc-header-wrapper")).toContainText("Rangeway");
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0].target.join(" ")}`)).toEqual([]);
     // Nobody has this name. Two wrong passwords for a real account within a second lock it for a minute.

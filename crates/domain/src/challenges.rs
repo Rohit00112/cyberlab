@@ -59,6 +59,8 @@ pub struct ChallengeCreate {
     pub template_version_id: Option<Uuid>,
     #[schema(value_type = Option<Object>)]
     pub lab_config: Option<Map<String, Value>>,
+    #[serde(default)]
+    pub allow_reset: bool,
     #[serde(default = "draft")]
     pub status: String,
 }
@@ -94,6 +96,7 @@ pub struct ChallengeUpdate {
     #[serde(default, deserialize_with = "nullable")]
     #[schema(value_type = Option<Object>)]
     pub lab_config: Option<Option<Map<String, Value>>>,
+    pub allow_reset: Option<bool>,
     pub status: Option<String>,
 }
 
@@ -104,6 +107,14 @@ pub struct FlagSubmit {
     /// Checks the flag against this running lab instead of the challenge.
     pub lab_id: Option<Uuid>,
 }
+
+#[derive(Debug, Default, Deserialize, ToSchema)]
+pub struct ChallengeResetIn {
+    /// Resets only this learner when set, or every learner on the challenge when omitted.
+    pub user_id: Option<Uuid>,
+}
+
+impl Validate for ChallengeResetIn {}
 
 fn no_environment() -> String {
     "none".into()

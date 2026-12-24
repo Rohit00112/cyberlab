@@ -44,6 +44,7 @@ pub struct ChallengeOut {
     #[schema(value_type = Option<Object>)]
     pub lab_config: Option<Map<String, Value>>,
     pub author: Option<AuthorOut>,
+    pub allow_reset: bool,
     pub status: String,
     pub version: i32,
     pub created_at: DateTime<Utc>,
@@ -80,6 +81,7 @@ impl FromRow for ChallengeOut {
                 Some(id) => Some(AuthorOut { id, display_name: row.try_get("author_name")? }),
                 None => None,
             },
+            allow_reset: row.try_get("allow_reset")?,
             status: row.try_get("status")?,
             version: row.try_get("version")?,
             created_at: row.try_get("created_at")?,
@@ -105,7 +107,7 @@ const SELECT: &str = "
     SELECT c.id, c.slug, c.title, c.description, c.instructions, c.category, c.difficulty, c.points,
            c.estimated_minutes, c.skills, c.prerequisites, c.hints, c.hint_penalty, c.flag_format,
            c.environment_type, c.template_version_id, c.lab_config, c.author_id, u.display_name AS author_name,
-           c.status, c.version, c.created_at, c.updated_at,
+           c.allow_reset, c.status, c.version, c.created_at, c.updated_at,
            (SELECT count(*) FROM hint_reveals h WHERE h.challenge_id = c.id AND h.user_id = $1) AS revealed
     FROM challenges c LEFT JOIN users u ON u.id = c.author_id";
 
@@ -207,9 +209,9 @@ pub async fn create(db: &Db, actor: &Actor, data: ChallengeCreate) -> Result<Cha
             .column(
                 "INSERT INTO challenges (id, slug, title, description, instructions, category, difficulty, points,
                      estimated_minutes, skills, prerequisites, hints, hint_penalty, flag_hash, flag_format,
-                     environment_type, template_version_id, lab_config, author_id, status, version)
+                     environment_type, template_version_id, lab_config, author_id, allow_reset, status, version)
                  VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-                     $17, $18, 'draft', 1)
+                     $17, $18, $19, 'draft', 1)
                  ON CONFLICT (slug) DO NOTHING RETURNING id",
                 &[
                     &slug,
@@ -230,6 +232,7 @@ pub async fn create(db: &Db, actor: &Actor, data: ChallengeCreate) -> Result<Cha
                     &data.template_version_id,
                     &data.lab_config.as_ref().map(Json),
                     &actor.id,
+                    &data.allow_reset,
                 ],
             )
             .await?;
@@ -288,6 +291,7 @@ pub async fn update(db: &Db, actor: &Actor, id: Uuid, data: ChallengeUpdate) -> 
         .set("environment_type", data.environment_type)
         .set("template_version_id", data.template_version_id)
         .set("lab_config", data.lab_config.map(|config| config.map(Json)))
+        .set("allow_reset", data.allow_reset)
         .set("status", data.status);
     // The version counts real changes only.
     if changes.is_empty() {

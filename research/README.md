@@ -1,4 +1,4 @@
-"""Offline ML/GNN research track for IIC CyberLab (Phase 6, PRD §72).
+"""Offline ML/GNN research track for Rangeway (Phase 6, PRD §72).
 
 Pipeline
 --------

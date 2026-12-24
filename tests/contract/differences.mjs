@@ -4,6 +4,8 @@ const every = (found, pattern) => found.every((line) => pattern.test(line));
 
 const byRequest = [
   ["O1 tokens without an audience are rejected", /^GET \/auth\/me$/, (e, a) => e.status === 200 && a.status === 401],
+  ["allow_reset added to ChallengeOut", /^(GET|POST|PATCH) \/challenges(\/[^/]+(\/publish)?)?(\?.*)?$/, (e, a, f) =>
+    every(f, /allow_reset: expected undefined, got false$/)],
   ["Solved challenges reject repeat submissions with 409", /^POST \/challenges\/[^/]+\/submissions$/, (e, a) =>
     e.status === 201 && e.body?.already_solved === true && a.status === 409],
   ["GET /health/lab requires lab.admin", /^GET \/health\/lab$/, (e, a) => e.status === 200 && (a.status === 401 || a.status === 403)],

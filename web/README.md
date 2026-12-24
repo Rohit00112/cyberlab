@@ -1,6 +1,6 @@
 # Website
 
-The Next.js website of IIC CyberLab. It shows data and sends actions; every rule is decided by the API.
+The Next.js website of Rangeway. It shows data and sends actions; every rule is decided by the API.
 
 | Folder | Holds |
 | --- | --- |

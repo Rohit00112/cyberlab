@@ -1,6 +1,6 @@
 {
   "realm": "cyberlab",
-  "displayName": "IIC CyberLab",
+  "displayName": "Rangeway",
   "loginTheme": "cyberlab",
   "accountTheme": "keycloak.v2",
   "enabled": true,

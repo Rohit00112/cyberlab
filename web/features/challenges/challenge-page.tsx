@@ -76,15 +76,18 @@ function FlagForm({
   solved,
   earnedPoints,
   onSolved,
+  onReset,
 }: {
   challenge: Challenge;
   lab?: Lab;
   solved: boolean;
   earnedPoints: number;
   onSolved: (points: number) => void;
+  onReset: () => void;
 }) {
   const [flag, setFlag] = useState("");
   const [result, setResult] = useState<Schema["FlagSubmitResult"] | null>(null);
+  const [askingReset, setAskingReset] = useState(false);
   const { busy, error, run } = useAction();
   const { mutate } = useSWRConfig();
   const submit = async (event: FormEvent) => {
@@ -104,6 +107,18 @@ function FlagForm({
       void mutate(() => true);
     }
   };
+  const reset = async () => {
+    const answer = await run(
+      () => ok(api.POST("/api/v1/challenges/{challenge_id}/reset", { params: { path: { challenge_id: challenge.id } } })),
+      { done: "Challenge reset. You can solve it again." },
+    );
+    if (!answer) return;
+    setResult(null);
+    setFlag("");
+    setAskingReset(false);
+    onReset();
+    void mutate(() => true);
+  };
   if (solved) {
     return (
       <section className="panel p-5" aria-labelledby="flag-title">
@@ -117,6 +132,23 @@ function FlagForm({
             ? `Challenge solved. You earned ${count(earnedPoints, "point")}. This challenge and its lab are closed.`
             : "Challenge solved. This challenge and its lab are closed."}
         </p>
+        {challenge.allow_reset ? (
+          <>
+            <Button className="mt-3 w-full" disabled={busy} onClick={() => setAskingReset(true)}>
+              Reset challenge
+            </Button>
+            <Confirm
+              open={askingReset}
+              onOpenChange={setAskingReset}
+              title="Reset this challenge?"
+              action="Reset challenge"
+              busy={busy}
+              onConfirm={() => void reset()}
+            >
+              Your solve, revealed hints, and points earned for this challenge are cleared so you can solve it again.
+            </Confirm>
+          </>
+        ) : null}
       </section>
     );
   }
@@ -193,7 +225,7 @@ function Body({ challenge }: { challenge: Challenge }) {
             ) : null}
         </div>
         <aside aria-label="Flag, lab and facts" className="grid content-start gap-5">
-          {can("submission.create") ? <FlagForm challenge={challenge} lab={running} solved={solved} earnedPoints={earnedPoints} onSolved={setJustSolved} /> : null}
+          {can("submission.create") ? <FlagForm challenge={challenge} lab={running} solved={solved} earnedPoints={earnedPoints} onSolved={setJustSolved} onReset={() => setJustSolved(null)} /> : null}
           {hasLab ? <LabSection challenge={challenge} labs={labs} solved={solved} /> : null}
           <div className="px-1">
             <Details

@@ -8,8 +8,8 @@
   difficulty: beginner
   points: 150
   estimated_minutes: 25
-  flag: IIC{xor-single-byte}
-  flag_format: IIC{...}
+  flag: RW{xor-single-byte}
+  flag_format: RW{...}
   environment_type: none
   skills: [XOR, Bash scripting, Pattern recognition]
   prerequisites: [Bitwise operations]
@@ -27,8 +27,8 @@
   difficulty: beginner
   points: 90
   estimated_minutes: 15
-  flag: IIC{caesar-solved}
-  flag_format: IIC{...}
+  flag: RW{caesar-solved}
+  flag_format: RW{...}
   environment_type: none
   skills: [Classic ciphers, Frequency analysis]
   prerequisites: []
@@ -41,13 +41,13 @@
     A legacy service stores passwords as plain unsalted MD5. Submit the flag using
     the known plaintext prefix: take `CyberLabRocks2026` from the leak, find any
     distinct string that collides with its MD5 under the weaker variant, and submit
-    `IIC{<that-string>}`.
+    `RW{<that-string>}`.
   category: Cryptography
   difficulty: advanced
   points: 350
   estimated_minutes: 40
-  flag: IIC{md5-collision-ok}
-  flag_format: IIC{...}
+  flag: RW{md5-collision-ok}
+  flag_format: RW{...}
   environment_type: none
   skills: [Hashing, MD5, Cryptanalysis]
   prerequisites: [What a hash is, Why salting matters]

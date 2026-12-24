@@ -18,7 +18,7 @@ Browser ─ Caddy ─┬─ web (Next.js)
 | `cyberlab-docker-gate` | The only program with the Docker socket. Passes on only exact, expected requests | `crates/gates/` |
 | `cyberlab-wireguard-gate` | The only program that may change `wg0`. Optional | `crates/gates/` |
 | `cyberlab` | Migrations, catalogue, configuration check, API description, Proxmox check | `crates/cli/` |
-| `web` | Screens and the sign-in cookie. Decides nothing | `web/` |
+| `web` | Rangeway screens, landing page and sign-in cookie. Decides nothing | `web/` |
 
 The API and the worker share one library stack in two processes. Waiting for a hypervisor blocks only the request that asked for it.
 
@@ -41,7 +41,7 @@ The API and the worker share one library stack in two processes. Waiting for a h
 3. The provider creates an isolated network and a machine with resource limits, dropped capabilities (`ALL`, with a narrow allowlist), and `no-new-privileges`. For Docker, the flag is uploaded as a verified POSIX ustar archive before start, so each image runs its own `CMD`/`ENTRYPOINT`. No transaction is open meanwhile.
 4. The lab is saved as running with the hash of the flag. The website sees the change through `GET /labs/{id}/events`.
 5. For Docker labs, students can open an interactive browser shell either as a docked resizable bottom terminal panel or on a standalone page at `/labs/{id}/terminal` (`POST /labs/{id}/terminal/ticket` issues a 30-second HMAC-signed ticket; `GET /labs/{id}/terminal` upgrades to a WebSocket relayed through `cyberlab-docker-gate`'s verified `/bin/sh` exec tunnel and audits `lab.terminal.open`).
-6. Submitting a correct flag immediately stops/expires the student's active lab for that challenge (`close_for_challenge`) and locks the challenge and lab launch/reset for that student (`409`). Other students can still launch labs and solve the challenge.
+6. Submitting a correct flag immediately stops/expires the student's active lab for that challenge (`close_for_challenge`) and locks the challenge and lab launch/reset for that student (`409`). Other students can still launch labs and solve the challenge. If an admin enabled `allow_reset` on the challenge, the learner can reset their own solved progress via `POST /challenges/{id}/reset`; admins and challenge editors can always reset one learner or all learners via `POST /admin/challenges/{id}/reset`. Both clear submissions, revealed hints, and score events for that challenge and close any active labs.
 7. When the time is over, the sweep of the worker stops the machine. After `LAB_GC_AFTER_HOURS` (default `24`), the sweep removes stopped, expired and failed machines and any unused Docker lab network. It runs every minute.
 
 If a program dies in step 3, the sweep marks the lab as failed after `LAB_PROVISIONING_TIMEOUT_MINUTES`, and the student can start again.

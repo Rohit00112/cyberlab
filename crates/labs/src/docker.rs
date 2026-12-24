@@ -254,7 +254,7 @@ impl Provider for Docker {
             "Tty": true,
             "OpenStdin": true,
             "AttachStdout": false,
-            "Labels": {"iic.cyberlab.managed": "true"},
+            "Labels": {"rangeway.managed": "true"},
             "HostConfig": host,
         });
         let path = format!("/v1.44/containers/create?name={}", new.name);

@@ -36,6 +36,23 @@ export interface paths {
         patch: operations["update_badge"];
         trace?: never;
     };
+    "/api/v1/admin/challenges/{challenge_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resets one learner's or every learner's progress on a challenge, regardless of `allow_reset`. */
+        post: operations["admin_reset_challenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/labs": {
         parameters: {
             query?: never;
@@ -436,6 +453,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["publish_challenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/challenges/{challenge_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resets the caller's own solved challenge when an admin enabled `allow_reset` on it. */
+        post: operations["reset_my_challenge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1531,6 +1565,7 @@ export interface components {
             title: string;
         };
         ChallengeCreate: {
+            allow_reset?: boolean;
             category: string;
             description: string;
             difficulty: string;
@@ -1580,6 +1615,7 @@ export interface components {
             verdict: string;
         };
         ChallengeOut: {
+            allow_reset: boolean;
             author?: components["schemas"]["AuthorOut"] | null;
             category: string;
             /** Format: date-time */
@@ -1643,6 +1679,23 @@ export interface components {
             source: string;
             title: string;
         };
+        ChallengeResetIn: {
+            /**
+             * Format: uuid
+             * @description Resets only this learner when set, or every learner on the challenge when omitted.
+             */
+            user_id?: string | null;
+        };
+        ChallengeResetOut: {
+            /** Format: uuid */
+            challenge_id: string;
+            /** Format: int64 */
+            hints_removed: number;
+            /** Format: int64 */
+            submissions_removed: number;
+            /** Format: uuid */
+            user_id?: string | null;
+        };
         ChallengeShot: {
             category: string;
             difficulty: string;
@@ -1663,6 +1716,7 @@ export interface components {
         };
         /** @description Absent fields stay unchanged. Status changes only through the publish action. */
         ChallengeUpdate: {
+            allow_reset?: boolean | null;
             category?: string | null;
             description?: string | null;
             difficulty?: string | null;
@@ -2665,6 +2719,43 @@ export interface operations {
             };
         };
     };
+    admin_reset_challenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                challenge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChallengeResetIn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeResetOut"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     admin_list_labs: {
         parameters: {
             query?: {
@@ -3562,6 +3653,51 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reset_my_challenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                challenge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeResetOut"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

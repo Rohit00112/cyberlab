@@ -8,8 +8,8 @@
   difficulty: beginner
   points: 125
   estimated_minutes: 15
-  flag: IIC{exif-metadata-leak}
-  flag_format: IIC{...}
+  flag: RW{exif-metadata-leak}
+  flag_format: RW{...}
   environment_type: none
   skills: [EXIF, Metadata analysis, Forensics tooling]
   prerequisites: [Basic image awareness]
@@ -26,11 +26,11 @@
   difficulty: beginner
   points: 110
   estimated_minutes: 20
-  flag: IIC{strings-done}
-  flag_format: IIC{...}
+  flag: RW{strings-done}
+  flag_format: RW{...}
   environment_type: none
   skills: [Static analysis, strings, file(1)]
   prerequisites: [What a binary is]
   hints:
-    - "`file suspect` then `strings suspect | grep -i IIC`."
+    - "`file suspect` then `strings suspect | grep -i RW`."
     - "The flag sits in the rodata section next to the shell command."

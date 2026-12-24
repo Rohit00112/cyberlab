@@ -19,14 +19,14 @@ export async function call(who, method, path, body) {
 }
 
 const soon = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString();
-export const FLAG = "IIC{demo_flag}";
+export const FLAG = "RW{demo_flag}";
 
 export async function fill() {
   for (const who of ["student", "student2", "faculty", "organizer", "labadmin", "researcher", "admin"]) await call(who, "GET", "/auth/me");
   const make = async (title, category, difficulty, points, extra = {}) => {
     const { id } = await call("faculty", "POST", "/challenges", {
       title, category, difficulty, points, description: `Practise ${category.toLowerCase()} on a small, clear target.`, flag: FLAG,
-      skills: ["Linux", "Privilege Escalation"], estimated_minutes: 20, flag_format: "IIC{...}", instructions: "Read the notes.\nFind the flag in the last one.", ...extra,
+      skills: ["Linux", "Privilege Escalation"], estimated_minutes: 20, flag_format: "RW{...}", instructions: "Read the notes.\nFind the flag in the last one.", ...extra,
     });
     return call("faculty", "POST", `/challenges/${id}/publish`);
   };
@@ -56,7 +56,7 @@ export async function fill() {
   const { status } = await call("organizer", "GET", `/competitions/${live.id}`);
   if (status === "scheduled") await move(live.id, "start");
 
-  await call("student", "POST", `/challenges/${notes.id}/submissions`, { flag: "IIC{wrong}" });
+  await call("student", "POST", `/challenges/${notes.id}/submissions`, { flag: "RW{wrong}" });
   await call("student", "POST", `/challenges/${notes.id}/submissions`, { flag: FLAG });
   await call("student2", "POST", `/challenges/${cookies.id}/submissions`, { flag: FLAG });
   await call("student2", "POST", `/challenges/${notes.id}/submissions`, { flag: FLAG });

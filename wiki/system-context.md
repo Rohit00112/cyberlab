@@ -4,7 +4,7 @@ Source: [PRD](source/IIC_CyberLab_Proposal_PRD.md) sections 1 to 9 and 12, and t
 
 ## Purpose
 
-Students practise realistic cybersecurity skills without being able to damage the college's production systems. The platform combines learning, an isolated cyber range, competitions and skill analytics (PRD section 1).
+Learners practise realistic cybersecurity skills in isolated environments without being able to damage production systems. The platform combines learning, an isolated cyber range, competitions and skill analytics (PRD section 1).
 
 ## People and roles
 

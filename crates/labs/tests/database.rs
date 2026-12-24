@@ -78,7 +78,7 @@ impl Test {
 
     async fn challenge(&self, author: &Actor, title: &str, extra: Value) -> Uuid {
         let mut data = json!({"title": title, "description": "d", "category": "Linux", "difficulty": "beginner",
-                              "points": 100, "flag": "IIC{right}"});
+                              "points": 100, "flag": "RW{right}"});
         data.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         let data: ChallengeCreate = serde_json::from_value(data).unwrap();
         let id = challenges::create(&self.db, author, data).await.unwrap().id;
@@ -167,7 +167,7 @@ test!(parallel_correct_flags_are_paid_once, test, {
     }))
     .unwrap();
     seed::run(&test.db, &[], &[badge], &[]).await.unwrap();
-    let flag = FlagSubmit { flag: " IIC{right} ".into(), lab_id: None };
+    let flag = FlagSubmit { flag: " RW{right} ".into(), lab_id: None };
     let results = join_all((0..10).map(|_| submissions::submit(&test.db, &student, id, &flag))).await;
     let successes: Vec<_> = results.iter().filter_map(|r| r.as_ref().ok()).collect();
     let conflicts: Vec<_> = results.iter().filter_map(|r| r.as_ref().err()).collect();
@@ -342,7 +342,7 @@ test!(competitions_move_on_time_and_count_only_their_own_time, test, {
     let moved = join_all((0..3).map(|_| competitions::advance_due(&test.db))).await;
     assert_eq!(moved.into_iter().map(|count| count.unwrap()).sum::<usize>(), 1, "one process starts it");
 
-    let flag = FlagSubmit { flag: "IIC{right}".into(), lab_id: None };
+    let flag = FlagSubmit { flag: "RW{right}".into(), lab_id: None };
     submissions::submit(&test.db, &early, challenge, &flag).await.unwrap();
     test.sql("UPDATE submissions SET created_at = now() - interval '90 minutes'").await;
     submissions::submit(&test.db, &late, challenge, &flag).await.unwrap();
@@ -389,7 +389,7 @@ test!(competition_registration_deadline_override_points_and_hidden_drafts, test,
     competitions::register(&test.db, &student, id).await.unwrap();
 
     // O7: override scoring uses competition_challenges.points when set.
-    let flag = FlagSubmit { flag: "IIC{right}".into(), lab_id: None };
+    let flag = FlagSubmit { flag: "RW{right}".into(), lab_id: None };
     submissions::submit(&test.db, &student, challenge, &flag).await.unwrap();
     let board = competitions::leaderboard(&test.db, id, 10, false).await.unwrap();
     assert_eq!(board.items[0].points, 250);
@@ -482,13 +482,13 @@ test!(lab_challenges_require_lab_id_and_audit_shared_flags, test, {
     let box_id = test.lab_challenge(&author, "Shared Flag Box").await;
 
     // Submitting without lab_id is rejected on lab challenges.
-    let static_guess = FlagSubmit { flag: "IIC{right}".into(), lab_id: None };
+    let static_guess = FlagSubmit { flag: "RW{right}".into(), lab_id: None };
     assert_eq!(submissions::submit(&test.db, &alice, box_id, &static_guess).await.unwrap_err().kind, Kind::Conflict);
 
     let labs = test.labs();
     let alice_lab = labs.launch(&alice, box_id, false, None).await.unwrap().id;
     let bob_lab = labs.launch(&bob, box_id, false, None).await.unwrap().id;
-    let shared_flag = "IIC{lab-alice123}";
+    let shared_flag = "RW{lab-alice123}";
     let shared_hash = cyberlab_domain::flags::hash(shared_flag);
     test.sql(&format!("UPDATE lab_instances SET flag_hash = '{shared_hash}' WHERE id = '{alice_lab}'")).await;
 
@@ -506,7 +506,7 @@ test!(correct_flag_closes_lab_and_blocks_relaunch_and_resubmission, test, {
     let labs = test.labs();
 
     let lab1_id = labs.launch(&student1, box_id, false, None).await.unwrap().id;
-    let flag1 = "IIC{lab-student1-solve}";
+    let flag1 = "RW{lab-student1-solve}";
     let hash1 = cyberlab_domain::flags::hash(flag1);
     test.sql(&format!("UPDATE lab_instances SET flag_hash = '{hash1}' WHERE id = '{lab1_id}'")).await;
 
@@ -538,7 +538,7 @@ test!(correct_flag_closes_lab_and_blocks_relaunch_and_resubmission, test, {
 
     // Another student can still launch a lab and solve the same challenge.
     let lab2_id = labs.launch(&student2, box_id, false, None).await.unwrap().id;
-    let flag2 = "IIC{lab-student2-solve}";
+    let flag2 = "RW{lab-student2-solve}";
     let hash2 = cyberlab_domain::flags::hash(flag2);
     test.sql(&format!("UPDATE lab_instances SET flag_hash = '{hash2}' WHERE id = '{lab2_id}'")).await;
     let solve2 =
@@ -546,4 +546,75 @@ test!(correct_flag_closes_lab_and_blocks_relaunch_and_resubmission, test, {
             .await
             .unwrap();
     assert!(solve2.correct);
+});
+
+test!(challenge_reset_respects_admin_toggle_and_allows_admin_override, test, {
+    use cyberlab_domain::challenges::ChallengeUpdate;
+
+    let admin = test.person("admin", "sysadmin").await;
+    let student = test.person("student", "student").await;
+    let other = test.person("other", "student").await;
+    let box_id = test.lab_challenge(&admin, "Resettable Box").await;
+    let labs = test.labs();
+
+    // Default allow_reset is false.
+    let challenge = challenges::get(&test.db, &student, box_id).await.unwrap();
+    assert!(!challenge.allow_reset);
+
+    // Unsolved challenge cannot be self-reset even after allow_reset is enabled.
+    let enable = ChallengeUpdate { allow_reset: Some(true), ..Default::default() };
+    challenges::update(&test.db, &admin, box_id, enable).await.unwrap();
+    assert_eq!(submissions::reset_self(&test.db, &student, box_id).await.unwrap_err().kind, Kind::Conflict);
+
+    // Disable allow_reset, solve, and verify self-reset is forbidden.
+    let disable = ChallengeUpdate { allow_reset: Some(false), ..Default::default() };
+    challenges::update(&test.db, &admin, box_id, disable).await.unwrap();
+    let lab1_id = labs.launch(&student, box_id, false, None).await.unwrap().id;
+    let flag1 = "RW{lab-reset-one}";
+    let hash1 = cyberlab_domain::flags::hash(flag1);
+    test.sql(&format!("UPDATE lab_instances SET flag_hash = '{hash1}' WHERE id = '{lab1_id}'")).await;
+    submissions::submit(&test.db, &student, box_id, &FlagSubmit { flag: flag1.into(), lab_id: Some(lab1_id) })
+        .await
+        .unwrap();
+    labs.close_for_challenge(&student, box_id).await;
+    assert_eq!(submissions::stats(&test.db, student.id).await.unwrap().points, 100);
+    assert_eq!(submissions::reset_self(&test.db, &student, box_id).await.unwrap_err().kind, Kind::Forbidden);
+
+    // Enable allow_reset and verify full progress reset (points drop to 0, lab can launch again).
+    let enable = ChallengeUpdate { allow_reset: Some(true), ..Default::default() };
+    challenges::update(&test.db, &admin, box_id, enable).await.unwrap();
+    let reset = submissions::reset_self(&test.db, &student, box_id).await.unwrap();
+    assert_eq!(reset.submissions_removed, 1);
+    assert_eq!(submissions::stats(&test.db, student.id).await.unwrap().points, 0);
+    assert_eq!(test.count(&format!("SELECT count(*) FROM score_events WHERE challenge_id = '{box_id}'")).await, 0);
+
+    // Student can launch a fresh lab and re-solve for points again.
+    let lab2_id = labs.launch(&student, box_id, false, None).await.unwrap().id;
+    let flag2 = "RW{lab-reset-two}";
+    let hash2 = cyberlab_domain::flags::hash(flag2);
+    test.sql(&format!("UPDATE lab_instances SET flag_hash = '{hash2}' WHERE id = '{lab2_id}'")).await;
+    submissions::submit(&test.db, &student, box_id, &FlagSubmit { flag: flag2.into(), lab_id: Some(lab2_id) })
+        .await
+        .unwrap();
+    assert_eq!(submissions::stats(&test.db, student.id).await.unwrap().points, 100);
+
+    // Admin disables allow_reset again, yet can still reset a single user or all users directly.
+    let disable = ChallengeUpdate { allow_reset: Some(false), ..Default::default() };
+    challenges::update(&test.db, &admin, box_id, disable).await.unwrap();
+    let other_lab = labs.launch(&other, box_id, false, None).await.unwrap().id;
+    let other_flag = "RW{lab-reset-other}";
+    let other_hash = cyberlab_domain::flags::hash(other_flag);
+    test.sql(&format!("UPDATE lab_instances SET flag_hash = '{other_hash}' WHERE id = '{other_lab}'")).await;
+    submissions::submit(&test.db, &other, box_id, &FlagSubmit { flag: other_flag.into(), lab_id: Some(other_lab) })
+        .await
+        .unwrap();
+
+    submissions::reset_admin(&test.db, &admin, box_id, Some(student.id)).await.unwrap();
+    assert_eq!(submissions::stats(&test.db, student.id).await.unwrap().points, 0);
+    assert_eq!(submissions::stats(&test.db, other.id).await.unwrap().points, 100);
+
+    submissions::reset_admin(&test.db, &admin, box_id, None).await.unwrap();
+    assert_eq!(submissions::stats(&test.db, other.id).await.unwrap().points, 0);
+    assert_eq!(test.count("SELECT count(*) FROM audit_logs WHERE event = 'challenge.reset'").await, 1);
+    assert_eq!(test.count("SELECT count(*) FROM audit_logs WHERE event = 'challenge.reset_admin'").await, 2);
 });

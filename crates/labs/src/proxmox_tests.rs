@@ -13,7 +13,7 @@ type Script = fn(&str) -> Result<Value, u16>;
 type Calls = Arc<Mutex<Vec<String>>>;
 
 const NEW: NewMachine<'_> =
-    NewMachine { name: "lab-a", image: "9000", network: "stu1", flag_path: "/flag.txt", flag: "IIC{x}" };
+    NewMachine { name: "lab-a", image: "9000", network: "stu1", flag_path: "/flag.txt", flag: "RW{x}" };
 
 fn settings() -> ProxmoxSettings {
     ProxmoxSettings {
@@ -76,7 +76,7 @@ fn healthy(line: &str) -> Result<Value, u16> {
         "GET /nodes/pve/storage/local-lvm/status" => json!({"active": 1, "content": "images,rootdir"}),
         "PUT /nodes/pve/qemu/105/config" | "POST /nodes/pve/qemu/105/agent/ping" => json!(null),
         "POST /nodes/pve/qemu/105/agent/file-write" => json!(null),
-        "GET /nodes/pve/qemu/105/agent/file-read?file=%2Fflag.txt" => json!({"content": "IIC{x}\n"}),
+        "GET /nodes/pve/qemu/105/agent/file-read?file=%2Fflag.txt" => json!({"content": "RW{x}\n"}),
         "GET /nodes/pve/qemu/105/config" => json!({"name": "lab-a"}),
         "GET /nodes/pve/qemu/105/agent/network-get-interfaces" => json!({"result": [
             {"ip-addresses": [{"ip-address": "127.0.0.1", "ip-address-type": "ipv4"}]},
@@ -96,7 +96,7 @@ async fn a_machine_is_cloned_started_and_given_its_flag() -> std::io::Result<()>
     let calls = calls.lock().map(|c| c.join("\n")).unwrap_or_default();
     assert!(calls.contains(r#"/qemu/9000/clone {"newid":105,"name":"lab-a","full":1,"storage":"local-lvm"}"#));
     assert!(calls.contains(r#"{"net0":"virtio,bridge=vmbr0"}"#));
-    assert!(calls.contains(r#"{"file":"/flag.txt","content":"IIC{x}\n"}"#));
+    assert!(calls.contains(r#"{"file":"/flag.txt","content":"RW{x}\n"}"#));
     Ok(())
 }
 

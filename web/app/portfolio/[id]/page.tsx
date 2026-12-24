@@ -27,7 +27,7 @@ export default async function Portfolio({ params }: Props) {
       <main className="mx-auto max-w-5xl px-4 pt-10 pb-16 sm:px-6">
         <div className="mb-8 border-l-8 border-signal pl-5">
           <h1 className="text-3xl break-words">{person.display_name ?? "Member without a name"}</h1>
-          <p className="mt-2 text-muted">On the IIC cybersecurity range since {day(person.created_at)}</p>
+          <p className="mt-2 text-muted">On Rangeway since {day(person.created_at)}</p>
         </div>
         <Figures items={[
           { label: "Rank", value: person.rank ? number(person.rank) : "–" }, { label: "Points", value: number(person.points) },

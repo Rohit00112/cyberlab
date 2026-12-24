@@ -7,7 +7,7 @@ use crate::state::App;
 use axum::extract::State;
 use axum::http::StatusCode;
 use cyberlab_domain::badges::{BadgeCreate, BadgeUpdate};
-use cyberlab_domain::challenges::{ChallengeCreate, ChallengeUpdate, FlagSubmit};
+use cyberlab_domain::challenges::{ChallengeCreate, ChallengeResetIn, ChallengeUpdate, FlagSubmit};
 use cyberlab_domain::skills::{SkillCreate, SkillUpdate};
 use cyberlab_domain::{Validate, Violations};
 use cyberlab_store::badges::{self, BadgeEarned, BadgeOut};
@@ -17,8 +17,8 @@ use cyberlab_store::skills::{
     self, ChallengeDifficultyOut, SkillAggregate, SkillOut, SkillProfileOut, StudentAnalyticsOut,
 };
 use cyberlab_store::submissions::{
-    self, AnalyticsSummary, ChallengeSubmissionStatus, FlagSubmitResult, HintRevealOut, LeaderboardEntry,
-    SubmissionOut, SubmissionReviewOut,
+    self, AnalyticsSummary, ChallengeResetOut, ChallengeSubmissionStatus, FlagSubmitResult, HintRevealOut,
+    LeaderboardEntry, SubmissionOut, SubmissionReviewOut,
 };
 use cyberlab_store::users::UserStats;
 use serde::{Deserialize, Serialize};
@@ -32,6 +32,8 @@ pub fn routes() -> OpenApiRouter<App> {
         .routes(routes!(list_challenges, create_challenge))
         .routes(routes!(get_challenge, update_challenge, delete_challenge))
         .routes(routes!(publish_challenge))
+        .routes(routes!(reset_my_challenge))
+        .routes(routes!(admin_reset_challenge))
         .routes(routes!(submit_flag))
         .routes(routes!(reveal_hint))
         .routes(routes!(my_submissions))
@@ -139,6 +141,36 @@ async fn publish_challenge(
     Path(challenge_id): Path<Uuid>,
 ) -> Answer<Json<ChallengeOut>> {
     Ok(Json(challenges::publish(&app.db, &user, challenge_id).await?))
+}
+
+/// Resets the caller's own solved challenge when an admin enabled `allow_reset` on it.
+#[utoipa::path(post, path = "/challenges/{challenge_id}/reset", tag = "challenges", responses((status = 200, body = ChallengeResetOut), (status = 403), (status = 404), (status = 409), (status = 429)))]
+async fn reset_my_challenge(
+    user: Can<to::SubmissionCreate>,
+    State(app): State<App>,
+    Path(challenge_id): Path<Uuid>,
+) -> Answer<Json<ChallengeResetOut>> {
+    app.limiter.check(user.id, "challenges.reset", 10, 60).await?;
+    let reset = submissions::reset_self(&app.db, &user, challenge_id).await?;
+    app.labs.close_for_challenge(&user, challenge_id).await;
+    Ok(Json(reset))
+}
+
+/// Resets one learner's or every learner's progress on a challenge, regardless of `allow_reset`.
+#[utoipa::path(post, path = "/admin/challenges/{challenge_id}/reset", tag = "challenges", responses((status = 200, body = ChallengeResetOut), (status = 403), (status = 404)))]
+async fn admin_reset_challenge(
+    user: Can<to::ChallengeEdit>,
+    State(app): State<App>,
+    Path(challenge_id): Path<Uuid>,
+    Json(data): Json<ChallengeResetIn>,
+) -> Answer<Json<ChallengeResetOut>> {
+    let reset = submissions::reset_admin(&app.db, &user, challenge_id, data.user_id).await?;
+    if let Some(uid) = data.user_id {
+        app.labs.close_for_user_challenge(&user, uid, challenge_id).await;
+    } else {
+        app.labs.close_all_for_challenge(&user, challenge_id).await;
+    }
+    Ok(Json(reset))
 }
 
 /// Checks a flag. At most 10 tries in a minute for each person.

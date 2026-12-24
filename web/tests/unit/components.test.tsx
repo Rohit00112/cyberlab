@@ -23,7 +23,7 @@ describe("Button", () => {
 
 describe("Field", () => {
   it("connects the label, the hint and the error with the input", () => {
-    render(<Field label="Flag" hint="Format: IIC{...}" error="Wrong flag"><Input /></Field>);
+    render(<Field label="Flag" hint="Format: RW{...}" error="Wrong flag"><Input /></Field>);
     const input = screen.getByLabelText("Flag");
     expect(input.getAttribute("aria-invalid")).toBe("true");
     const described = input.getAttribute("aria-describedby")?.split(" ").map((id) => document.getElementById(id)?.textContent).join(" ");

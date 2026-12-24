@@ -9,8 +9,8 @@
   difficulty: beginner
   points: 100
   estimated_minutes: 20
-  flag: IIC{linux-investigation-101}
-  flag_format: IIC{...}
+  flag: RW{linux-investigation-101}
+  flag_format: RW{...}
   environment_type: docker
   lab_config:
     expiry_minutes: 60
@@ -29,8 +29,8 @@
   difficulty: beginner
   points: 120
   estimated_minutes: 25
-  flag: IIC{etc-passwd-sleuth}
-  flag_format: IIC{...}
+  flag: RW{etc-passwd-sleuth}
+  flag_format: RW{...}
   environment_type: docker
   lab_config:
     expiry_minutes: 60

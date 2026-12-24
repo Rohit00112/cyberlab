@@ -19,6 +19,7 @@ Source: `migrations/`, `crates/store/src/migrate.rs` and `deploy/postgres/app-ro
 | `0002_repair_provisioning_jobs.sql` | Columns that the old code wrote but no migration had created, so labs could not start (D01) |
 | `0003_notification_reads.sql` | Each person has their own read state (D06) |
 | `0004_reuse_vpn_addresses.sql` | Addresses and keys of revoked VPN peers can be used again (D14) |
+| `0005_challenge_allow_reset.sql` | Per-challenge `allow_reset` toggle (default `false`) controlling learner self-reset after solve |
 
 A database of the Python version is adopted if it is exactly at that revision. Otherwise the program stops and names the revision it needs. Tests: `crates/store/tests/`.
 
