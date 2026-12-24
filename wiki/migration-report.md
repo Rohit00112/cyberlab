@@ -1,6 +1,6 @@
 # Migration and validation report
 
-> **Status 2026-12-24.** The migration is complete in the working tree. Not yet proven: a run of the new CI on GitHub, and an installation on the real server.
+> **Status 2026-12-24.** The migration is complete, and the new CI passes on GitHub. Not yet proven: an installation on the real server.
 
 Source: test runs and measurements of 2026-12-24 on the development computer (Apple, 8 cores, 8 GB). This is a dated record, not policy. The rules are in [PROJECT_SPEC](../PROJECT_SPEC.md), the steps in the [implementation plan](../IMPLEMENTATION_PLAN.md).
 
@@ -34,6 +34,7 @@ Removed: `legacy/`, `crates/security-core`, their database roles and settings. C
 | Browser tests | 30 of 30 pass. Every screen passes the axe rules for WCAG 2.2 AA in both themes at three widths |
 | Full stack with real Keycloak and Docker | 4 of 4 pass: sign-in pages, a lab from launch to expiry, sign-out, administrator |
 | Known vulnerabilities | None in 315 Rust and all website packages. Before: 33 in the website, 4 of them critical. Two notices "unmaintained" are accepted (O11) |
+| CI on GitHub | All 5 jobs pass at commit `e8a6836` ([run](https://github.com/Rohit00112/cyberlab/actions/runs/51570414025)). The first run failed in the full-stack job, because it installed the website packages after the stack had started |
 
 Production stack, run on this computer behind Caddy with TLS from a local authority:
 
@@ -73,7 +74,6 @@ Index review: only the leaderboard reads all submissions, which it has to. It ta
 
 | Topic | State |
 | --- | --- |
-| CI on GitHub | The workflow is new and has not run there |
 | Real server, real domain, public certificate | Not done |
 | Proxmox | Tested against a recorded API only. Production refuses it, as before |
 | libvirt | Unit tests only. The images do not contain `virsh` |

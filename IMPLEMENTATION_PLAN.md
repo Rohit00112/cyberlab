@@ -76,7 +76,7 @@ M5 needs only the OpenAPI document from M3, so it does not wait for providers.
 ## M7 Removal, deployment, documentation
 
 - [x] T701 Dockerfile, compose files, database roles, backup scripts. Evidence: `deploy/`; backup and restore run on the production stack
-- [x] T702 CI. Evidence: `.github/workflows/ci.yml`; the commands were run here (`cargo audit` as the same query to OSV); the workflow itself has not run on GitHub yet
+- [x] T702 CI. Evidence: `.github/workflows/ci.yml`; the commands were run here (`cargo audit` as the same query to OSV); all 5 jobs pass on GitHub at commit `e8a6836` ([run](https://github.com/Rohit00112/cyberlab/actions/runs/51570414025))
 - [x] T703 Delete `legacy/` and `crates/security-core`. Evidence: folders gone, `tests/check-layout.sh` guards it
 - [x] T704 Wiki, README, environment examples. Evidence: eleven wiki pages, both READMEs, both examples
 - [x] T705 Final migration and validation report. Evidence: [report](wiki/migration-report.md)
