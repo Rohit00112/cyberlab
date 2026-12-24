@@ -10,7 +10,7 @@ Source: section 16 of [PROJECT_SPEC](../PROJECT_SPEC.md) and the test files. Thi
 | Behaviour over time | Streams, rate limits, queued labs, suspension, shutdown | `tests/stack.sh node --test tests/contract/live.test.mjs` | Same |
 | Website unit tests | Formats, sign-in rules, token renewal, shared parts, colour contrast | `cd web && pnpm test` | – |
 | Browser tests | Journeys for each role; every screen with axe in both themes at three widths; security headers | `tests/web.sh` | Same as the contract, and a browser |
-| Full stack | Real Keycloak, real Docker lab from launch to expiry, sign-out | `cd web && pnpm exec playwright test -c playwright.stack.config.ts` | `docker compose up -d --wait` and `docker pull alpine:3.20` |
+| Full stack | Real Keycloak, real Docker lab from launch to expiry, sign-out | `cd web && pnpm exec playwright test -c playwright.stack.config.ts` | `pnpm install` in `web/` first, then `docker pull alpine:3.20` and `docker compose up -d --wait` |
 | Generated files | `openapi.json` and `schema.d.ts` match the code | `tests/check-generated.sh` (`--write` updates them) | – |
 | Layout, compose files, backup scripts | Paths and settings fit together | `tests/check-layout.sh`, `tests/backup-paths.sh` | `.env` |
 | Load | Requests per second and response times | `tests/performance/run.sh BASE LABEL` | `ab`, a filled database (`tests/performance/seed.sql`) |

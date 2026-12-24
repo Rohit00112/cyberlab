@@ -77,6 +77,8 @@ The website reloads by itself. After a change in Rust, build the image again:
 docker compose up -d --build api worker
 ```
 
+On Linux, run `pnpm install` in `web/` before you start the stack. If you run it later, restart the website with `docker compose restart web`; otherwise its container loses its packages.
+
 After a change of `web/package.json`:
 
 ```bash

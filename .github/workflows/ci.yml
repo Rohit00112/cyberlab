@@ -122,13 +122,20 @@ jobs:
       - *node
       - name: Layout, compose files and backup scripts
         run: cp .env.example .env && bash tests/check-layout.sh && bash tests/backup-paths.sh
-      - run: docker pull -q alpine:3.20 && docker compose up -d --build --wait --wait-timeout 600
+      # Before the stack starts: on Linux a later installation replaces web/node_modules, and the running
+      # website container then loses its own packages.
       - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium-headless-shell
         working-directory: web
+      - run: docker pull -q alpine:3.20 && docker compose up -d --build --wait --wait-timeout 600
       - run: pnpm exec playwright test -c playwright.stack.config.ts
         working-directory: web
-      - run: docker compose logs --no-color api worker docker-gate migrate
+      - run: docker compose logs --no-color web api worker docker-gate migrate
         if: failure()
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: stack-results
+          path: web/test-results
 
   audit:
     name: Known vulnerabilities
